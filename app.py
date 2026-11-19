@@ -6,6 +6,7 @@ from standardwebhooks import Webhook
 load_dotenv()
 app = Flask(__name__)
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
+procesados = {}
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
@@ -17,5 +18,8 @@ def webhook():
     datos = request.get_json()
     if datos["type"] != "codi.qr.payment_received":
         return "ignorado", 200
+    if datos["transactionId"] in procesados:
+        return "duplicado", 200
+    procesados[datos["transactionId"]] = datos["numRef"]
     print(datos["type"], datos["numRef"], datos["amount"], datos["transactionId"])
     return "ok", 200

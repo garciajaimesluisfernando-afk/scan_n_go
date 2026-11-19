@@ -15,5 +15,7 @@ def webhook():
         return "firma invalida", 401
     print("firma valida")
     datos = request.get_json()
-    print(datos["type"], datos["numRef"], datos["amount"], datos["transactionId"])          # aquí va tu print
+    if datos["type"] != "codi.qr.payment_received":
+        return "ignorado", 200
+    print(datos["type"], datos["numRef"], datos["amount"], datos["transactionId"])
     return "ok", 200

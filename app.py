@@ -14,4 +14,6 @@ def webhook():
     except Exception:
         return "firma invalida", 401
     print("firma valida")
+    datos = request.get_json()
+    print(datos["type"], datos["numRef"], datos["amount"], datos["transactionId"])          # aquí va tu print
     return "ok", 200

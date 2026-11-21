@@ -32,7 +32,7 @@ def crear_cobro(num_ref, monto, concepto):
 
 
 if __name__ == "__main__":
-    cobro_id, imagen = crear_cobro(1002, 0.1, "prueba scan n go")
+    cobro_id, imagen = crear_cobro(1003, 0.01, "prueba scan n go")
     print("id del cobro:", cobro_id)
 
     # Guardar el QR como imagen para escanearlo

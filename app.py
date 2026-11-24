@@ -7,6 +7,10 @@ load_dotenv()
 app = Flask(__name__)
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 procesados = {}
+carritos = {
+    "1003": {"total": 0.01, "estado": "esperando_pago"}
+}
+
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
@@ -20,6 +24,14 @@ def webhook():
         return "ignorado", 200
     if datos["transactionId"] in procesados:
         return "duplicado", 200
-    procesados[datos["transactionId"]] = datos["numRef"]
-    print(datos["type"], datos["numRef"], datos["amount"], datos["transactionId"])
+    carrito = carritos.get(datos["numRef"])
+    if carrito is None:
+        return "carrito desconocido", 200
+
+    if round(datos["amount"], 2) != round(carrito["total"], 2):
+        carrito["estado"] = "en_revision"
+        return "monto distinto", 200
+
+    carrito["estado"] = "pagado"
+    procesados[datos["transactionId"]] = True
     return "ok", 200

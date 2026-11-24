@@ -1,6 +1,8 @@
+import io
 import os
+import qrcode
 from dotenv import load_dotenv
-from flask import Flask, request
+from flask import Flask, request, send_file
 from standardwebhooks import Webhook
 
 load_dotenv()
@@ -10,6 +12,7 @@ procesados = {}
 carritos = {
     "1003": {"total": 0.01, "estado": "esperando_pago"}
 }
+BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000")
 
 
 @app.route("/webhook", methods=["POST"])
@@ -35,3 +38,27 @@ def webhook():
     carrito["estado"] = "pagado"
     procesados[datos["transactionId"]] = True
     return "ok", 200
+
+
+@app.route("/qr-salida/<num_ref>")
+def qr_salida(num_ref):
+    carrito = carritos.get(num_ref)
+    if carrito is None:
+        return "carrito desconocido", 404
+    if carrito["estado"] != "pagado":
+        return "carrito no pagado", 403
+    imagen = qrcode.make(f"{BASE_URL}/guardia/{num_ref}")
+    buffer = io.BytesIO()
+    imagen.save(buffer, format="PNG")
+    buffer.seek(0)
+    return send_file(buffer, mimetype="image/png")
+
+
+@app.route("/guardia/<num_ref>")
+def guardia(num_ref):
+    carrito = carritos.get(num_ref)
+    if carrito is None:
+        return "carrito desconocido", 404
+    if carrito["estado"] == "pagado":
+        return "VERDE: pagado", 200
+    return "REVISAR: " + carrito["estado"], 200

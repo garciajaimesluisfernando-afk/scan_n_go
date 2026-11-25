@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <h1>Scan &amp; Go</h1>
+  <button class="grande" id="nuevo">Crear carrito nuevo</button>
+
+  {% if abiertos %}
+    <h2>Mis carritos</h2>
+    <ul>
+      {% for num, c in abiertos %}
+        <li>
+          <a href="{{ url_for('ver_carrito', num_ref=num) }}">Carrito {{ num }}</a>
+          <span>${{ "%.2f"|format(c.total) }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <script>
+    document.getElementById("nuevo").onclick = async (e) => {
+      e.target.disabled = true;
+      const r = await fetch("/carrito/nuevo", { method: "POST" });
+      const datos = await r.json();
+      location.href = "/carrito/" + datos.num_ref;
+    };
+  </script>
+{% endblock %}

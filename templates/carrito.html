@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <a class="inicio" href="{{ url_for('inicio') }}">&larr; Inicio</a>
+  <h1>Carrito {{ num_ref }}</h1>
+
+  {% if carrito.estado == "abierto" %}
+    <div id="lector"></div>
+    <button class="grande" id="camara">Escanear producto</button>
+    <p id="aviso"></p>
+    <form id="manual">
+      <input id="codigo" inputmode="numeric" placeholder="O escribe el código y presiona Enter">
+    </form>
+  {% elif carrito.estado == "esperando_pago" %}
+    <p class="total">Completa tu pago</p>
+    <p>Esta pantalla cambia sola cuando se confirme.</p>
+  {% elif carrito.estado == "pagado" %}
+    <p class="total">Pago confirmado</p>
+    <p>Muestra este QR al guardia en la salida.</p>
+    <img src="{{ url_for('qr_salida', num_ref=num_ref) }}" alt="QR de salida" style="width:100%">
+  {% else %}
+    <p class="total">Pasa con el guardia</p>
+    <p>Hay que revisar el pago de este carrito.</p>
+  {% endif %}
+
+  <ul id="lista"></ul>
+  <p class="total">Total: $<span id="total">0.00</span></p>
+
+  {% if carrito.estado == "abierto" %}
+    <button class="grande" id="pagar" disabled>Pagar</button>
+  {% endif %}
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    const base = "/carrito/{{ num_ref }}";
+    const estado = {{ carrito.estado|tojson }};
+    const aviso = document.getElementById("aviso");
+
+    const FALLO = "Producto no escaneado. Vuelve a intentar o escribe el número.";
+    const ESPERA_MS = 12000;  // cuánto se espera a que la cámara lea
+
+    // Aviso grande: verde si salió bien, rojo si algo falló
+    function avisar(texto, tipo) {
+      if (!aviso) return;
+      const colores = { bien: ["#e3f5e8", "#17692f"], mal: ["#fde5e5", "#a31515"] };
+      const [fondo, letra] = colores[tipo] || ["transparent", "#222"];
+      aviso.textContent = texto;
+      aviso.style.background = fondo;
+      aviso.style.color = letra;
+      aviso.style.padding = texto ? "12px" : "0";
+      aviso.style.borderRadius = "10px";
+      if (tipo === "mal") {
+        if (navigator.vibrate) navigator.vibrate(200);
+        aviso.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function pintar(datos) {
+      const lista = document.getElementById("lista");
+      lista.innerHTML = "";
+      for (const p of datos.productos) {
+        const li = document.createElement("li");
+        const texto = document.createElement("span");
+        texto.textContent = `${p.cantidad} x ${p.nombre} · $${(p.precio * p.cantidad).toFixed(2)}`;
+        li.appendChild(texto);
+        if (datos.estado === "abierto") {
+          const quitar = document.createElement("button");
+          quitar.className = "chico";
+          quitar.textContent = "Quitar 1";
+          quitar.onclick = () => enviar("/quitar", p.codigo);
+          li.appendChild(quitar);
+        }
+        lista.appendChild(li);
+      }
+      document.getElementById("total").textContent = datos.total.toFixed(2);
+      const pagar = document.getElementById("pagar");
+      if (pagar) pagar.disabled = datos.productos.length === 0;
+    }
+
+    async function enviar(ruta, codigo) {
+      try {
+        const r = await fetch(base + ruta, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ codigo })
+        });
+        const datos = await r.json();
+        if (!r.ok) {
+          if (ruta === "/agregar" && r.status === 404) {
+            avisar(`${datos.error}: ${codigo}. Vuelve a intentar o escribe el número.`, "mal");
+          } else {
+            avisar(datos.error, "mal");
+          }
+          return;
+        }
+        if (ruta === "/pagar") { location.reload(); return; }
+        pintar(datos);
+        if (ruta === "/agregar") avisar("Agregado: " + datos.agregado, "bien");
+        else avisar("");
+      } catch (e) {
+        avisar("Sin conexión. Intenta otra vez.", "mal");
+      }
+    }
+
+    async function actualizar() {
+      const r = await fetch(base + "/datos");
+      if (!r.ok) return;
+      const datos = await r.json();
+      if (datos.estado !== estado) { location.reload(); return; }
+      pintar(datos);
+    }
+    actualizar();
+    // Mientras se espera el pago, se pregunta cada 3 segundos
+    if (estado === "esperando_pago") setInterval(actualizar, 3000);
+
+    if (estado === "abierto") {
+      document.getElementById("pagar").onclick = () => enviar("/pagar");
+
+      document.getElementById("manual").onsubmit = (e) => {
+        e.preventDefault();
+        const campo = document.getElementById("codigo");
+        if (campo.value.trim()) enviar("/agregar", campo.value.trim());
+        campo.value = "";
+      };
+
+      // Se lee un producto y la cámara se detiene, para no sumarlo dos veces
+      const boton = document.getElementById("camara");
+      let lector = null;
+      let ocupado = false;
+      let reloj = null;
+
+      async function detener() {
+        ocupado = true;
+        clearTimeout(reloj);
+        try {
+          await lector.stop();
+          lector.clear();
+        } catch (e) {
+          document.getElementById("lector").innerHTML = "";
+        }
+        lector = null;
+        boton.textContent = "Escanear producto";
+        ocupado = false;
+      }
+
+      boton.onclick = async () => {
+        if (ocupado) return;
+        if (lector) { await detener(); avisar(""); return; }
+        ocupado = true;
+        try {
+          const F = Html5QrcodeSupportedFormats;
+          lector = new Html5Qrcode("lector", {
+            formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E]
+          });
+          avisar("Apunta al código de barras");
+          let leido = false;
+          await lector.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: (ancho, alto) => ({ width: Math.floor(ancho * 0.9), height: Math.floor(alto * 0.5) }) },
+            async (codigo) => {
+              if (leido) return;
+              leido = true;
+              await detener();
+              await enviar("/agregar", codigo);
+            }
+          );
+          // Se espera a que haya imagen: cancelar antes trababa el botón
+          const video = document.querySelector("#lector video");
+          for (let i = 0; i < 50 && video && video.currentTime === 0; i++) {
+            await new Promise((listo) => setTimeout(listo, 100));
+          }
+          if (!leido) {
+            boton.textContent = "Cancelar";
+            reloj = setTimeout(async () => {
+              if (leido || !lector || ocupado) return;
+              leido = true;
+              await detener();
+              avisar(FALLO, "mal");
+            }, ESPERA_MS);
+          }
+        } catch (e) {
+          lector = null;
+          avisar("No se pudo abrir la cámara. Revisa el permiso o escribe el número.", "mal");
+        }
+        ocupado = false;
+      };
+    }
+  </script>
+{% endblock %}

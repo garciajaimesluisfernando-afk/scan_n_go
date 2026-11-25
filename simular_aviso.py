@@ -21,19 +21,27 @@ if CASO != "desconocido" and NUM_REF is None:
     print("Falta el número de carrito. Ejemplo: python simular_aviso.py bueno 2001")
     sys.exit(1)
 
+# El monto correcto es el total que tiene el carrito en el servidor
+TOTAL = 0.01
+if CASO != "desconocido":
+    respuesta = requests.get(f"http://localhost:5000/carrito/{NUM_REF}/datos", timeout=10)
+    if respuesta.status_code != 200:
+        sys.exit(f"El carrito {NUM_REF} no existe. Créalo en el navegador.")
+    TOTAL = respuesta.json()["total"]
+
 CASOS = {
     # Todo coincide: el carrito pasa a "pagado" (verde)
     "bueno": {
         "type": "codi.qr.payment_received",
         "numRef": NUM_REF,
-        "amount": 0.01,
+        "amount": TOTAL,
         "transactionId": f"PRUEBA-BUENO-{NUM_REF}",
     },
     # El monto no coincide con el total del carrito: pasa a "en_revision" (rojo)
     "monto_distinto": {
         "type": "codi.qr.payment_received",
         "numRef": NUM_REF,
-        "amount": 5.00,
+        "amount": TOTAL + 5,
         "transactionId": f"PRUEBA-MONTO-{NUM_REF}",
     },
     # El numRef no existe en carritos: responde "carrito desconocido"

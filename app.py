@@ -6,11 +6,12 @@ import io
 import os
 import qrcode
 from dotenv import load_dotenv
-from flask import Flask, request, redirect, url_for, send_file
+from flask import Flask, request, redirect, url_for, send_file, render_template
 from standardwebhooks import Webhook
 from markupsafe import escape
 from score import decidir_revision, registrar_resultado
 from folios import siguiente_num_ref
+from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO
 
 load_dotenv()
 app = Flask(__name__)
@@ -23,24 +24,89 @@ verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 procesados = {}
 carritos = {}  # num_ref (texto) -> datos del carrito; se vacía al reiniciar
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000")
-TOTAL_PRUEBA = 0.01  # temporal, hasta que el total salga de los productos escaneados
 
 
-def crear_carrito(cliente_id, total):
+def crear_carrito(cliente_id):
     num_ref = siguiente_num_ref()
     carritos[num_ref] = {
-        "total": total,
-        "estado": "esperando_pago",
+        "total": 0,
+        "estado": "abierto",
         "cliente_id": cliente_id,
+        "productos": {},  # código -> cantidad
     }
     return num_ref
 
 
+def es_mio(num_ref):
+    # Los números son consecutivos: solo quien creó el carrito puede usarlo
+    return num_ref in session.get("mis_carritos", []) and num_ref in carritos
+
+
+def datos_publicos(num_ref):
+    # Nunca incluir aquí el cliente, el score ni si toca revisión
+    carrito = carritos[num_ref]
+    return {
+        "num_ref": num_ref,
+        "estado": carrito["estado"],
+        "total": carrito["total"],
+        "productos": lineas(carrito),
+    }
+
+
+@app.route("/")
+def inicio():
+    abiertos = [(n, carritos[n]) for n in session.get("mis_carritos", []) if n in carritos]
+    return render_template("inicio.html", abiertos=abiertos)
+
+
 @app.route("/carrito/nuevo", methods=["POST"])
 def carrito_nuevo():
-    # El total lo pone el servidor, nunca el celular del cliente
-    num_ref = crear_carrito("cliente_demo", TOTAL_PRUEBA)
-    return {"num_ref": num_ref, **carritos[num_ref]}, 201
+    num_ref = crear_carrito("cliente_demo")
+    session["mis_carritos"] = session.get("mis_carritos", [])[-9:] + [num_ref]
+    session.permanent = True
+    return datos_publicos(num_ref), 201
+
+
+@app.route("/carrito/<num_ref>")
+def ver_carrito(num_ref):
+    if not es_mio(num_ref):
+        return redirect(url_for("inicio"))
+    return render_template("carrito.html", num_ref=num_ref, carrito=carritos[num_ref])
+
+
+@app.route("/carrito/<num_ref>/datos")
+def carrito_datos(num_ref):
+    # El simulador corre en la compu y solo necesita leer el total
+    local = request.host.split(":")[0] in ("localhost", "127.0.0.1")
+    if num_ref not in carritos or not (local or es_mio(num_ref)):
+        return {"error": "Carrito no encontrado"}, 404
+    return datos_publicos(num_ref)
+
+
+@app.route("/carrito/<num_ref>/<any(agregar, quitar):accion>", methods=["POST"])
+def carrito_cambiar(num_ref, accion):
+    if not es_mio(num_ref):
+        return {"error": "Carrito no encontrado"}, 404
+    carrito = carritos[num_ref]
+    if carrito["estado"] != "abierto":
+        return {"error": "Este carrito ya no se puede editar"}, 409
+    codigo = normalizar((request.get_json(silent=True) or {}).get("codigo", ""))
+    # El precio sale del catálogo del servidor, nunca del celular
+    if not cambiar_cantidad(carrito, codigo, 1 if accion == "agregar" else -1):
+        return {"error": "Producto no registrado"}, 404
+    return {**datos_publicos(num_ref), "agregado": CATALOGO[codigo]["nombre"]}
+
+
+@app.route("/carrito/<num_ref>/pagar", methods=["POST"])
+def carrito_pagar(num_ref):
+    if not es_mio(num_ref):
+        return {"error": "Carrito no encontrado"}, 404
+    carrito = carritos[num_ref]
+    if carrito["estado"] != "abierto" or not carrito["productos"]:
+        return {"error": "Este carrito no se puede pagar"}, 409
+    # A partir de aquí no se edita; el cobro con pey se conecta en el siguiente paso
+    carrito["estado"] = "esperando_pago"
+    return datos_publicos(num_ref)
 
 
 @app.route("/webhook", methods=["POST"])
@@ -80,6 +146,8 @@ def qr_salida(num_ref):
     carrito = carritos.get(num_ref)
     if carrito is None:
         return "carrito desconocido", 404
+    if not (es_mio(num_ref) or session.get("es_guardia")):
+        return "sin acceso", 403
     if carrito["estado"] != "pagado":
         return "carrito no pagado", 403
     imagen = qrcode.make(f"{BASE_URL}/guardia/{num_ref}")
@@ -236,6 +304,13 @@ def guardia(num_ref):
             datos["mensaje"] = "Pagado. Comparar el carrito con lo que lleva."
             extra = html_botones(num_ref)
         # Pagado y sin revisión: se queda en VERDE, sin botones
+
+    # Si hay botones, el guardia necesita ver qué debe llevar el cliente
+    if "<form" in extra:
+        filas = "".join(
+            f"<p>{p['cantidad']} x {escape(p['nombre'])}</p>" for p in lineas(carrito)
+        )
+        extra = filas + extra
 
     html = PAGINA_GUARDIA.format(
         color=datos["color"],

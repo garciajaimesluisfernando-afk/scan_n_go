@@ -35,7 +35,14 @@ def crear_cobro(num_ref, monto, concepto):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit("Falta el número de carrito. Ejemplo: python probar_qr.py 2001")
-    cobro_id, imagen = crear_cobro(sys.argv[1], 0.01, "prueba scan n go")
+    r = requests.get(f"http://localhost:5000/carrito/{sys.argv[1]}/datos", timeout=10)
+    if r.status_code != 200:
+        sys.exit("Ese carrito no existe (Flask debe estar corriendo).")
+    total = r.json()["total"]
+    # Freno de seguridad: es dinero real
+    if not 0 < total <= 1:
+        sys.exit(f"Total ${total:.2f}: las pruebas con dinero real son de máximo $1.00")
+    cobro_id, imagen = crear_cobro(sys.argv[1], total, "prueba scan n go")
     print("id del cobro:", cobro_id)
 
     # Guardar el QR como imagen para escanearlo

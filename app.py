@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from flask import Flask, request, redirect, url_for, send_file
 from standardwebhooks import Webhook
 from markupsafe import escape
+from score import decidir_revision, registrar_resultado
 
 load_dotenv()
 app = Flask(__name__)
@@ -20,7 +21,7 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 procesados = {}
 carritos = {
-    "1003": {"total": 0.01, "estado": "esperando_pago"}
+    "1003": {"total": 0.01, "estado": "esperando_pago", "cliente_id": "cliente_demo"}
 }
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000")
 
@@ -41,11 +42,18 @@ def webhook():
     if carrito is None:
         return "carrito desconocido", 200
 
+    # Un pago nuevo para un carrito que ya no espera pago se revisa
+    if carrito["estado"] != "esperando_pago":
+        carrito["estado"] = "en_revision"
+        return "pago repetido", 200
+
     if round(datos["amount"], 2) != round(carrito["total"], 2):
         carrito["estado"] = "en_revision"
         return "monto distinto", 200
 
     carrito["estado"] = "pagado"
+    # Se decide una sola vez; el guardia no ve el score
+    carrito["revisar"] = decidir_revision(carrito["cliente_id"])
     procesados[datos["transactionId"]] = True
     return "ok", 200
 
@@ -158,6 +166,7 @@ PAGINA_GUARDIA = """<!doctype html>
 TEXTO_RESULTADO = {
     "todo_bien": "Todo bien",
     "hubo_problema": "Hubo problema",
+    "error_sin_mala_fe": "Error sin mala fe",
 }
 
 
@@ -168,6 +177,7 @@ def html_botones(num_ref):
   <form method="post" action="{destino}">
     <button type="submit" name="resultado" value="todo_bien">Todo bien</button>
     <button type="submit" name="resultado" value="hubo_problema">Hubo problema</button>
+    <button type="submit" name="resultado" value="error_sin_mala_fe">Error sin mala fe</button>
   </form>"""
 
 
@@ -198,10 +208,17 @@ def guardia(num_ref):
             datos["color"] = "#c25e00"
             datos["titulo"] = "PROBLEMA"
             datos["mensaje"] = "El guardia registró un problema en este carrito."
-        elif ya_marcado == "todo_bien":
-            extra = '<p class="ref">Ya marcado: Todo bien</p>'
-        else:
+        elif ya_marcado:
+            extra = f'<p class="ref">Ya marcado: {TEXTO_RESULTADO[ya_marcado]}</p>'
+        elif estado == "en_revision":
             extra = html_botones(num_ref)
+        elif carrito.get("revisar", True):
+            # Pagado, pero a esta compra le toca revisión
+            datos["color"] = "#1f6fd1"
+            datos["titulo"] = "REVISAR"
+            datos["mensaje"] = "Pagado. Comparar el carrito con lo que lleva."
+            extra = html_botones(num_ref)
+        # Pagado y sin revisión: se queda en VERDE, sin botones
 
     html = PAGINA_GUARDIA.format(
         color=datos["color"],
@@ -225,6 +242,10 @@ def marcar(num_ref):
     if carrito.get("estado") not in ("pagado", "en_revision"):
         return "Este carrito todavía no se puede marcar", 403
 
+    # Un carrito pagado que no salió a revisión no se marca
+    if carrito["estado"] == "pagado" and not carrito.get("revisar", True):
+        return "A este carrito no le toca revisión", 403
+
     # Si ya se marcó, no se vuelve a marcar (evita doble clic o reenvío)
     if carrito.get("resultado_guardia"):
         return redirect(url_for("guardia", num_ref=num_ref))
@@ -233,5 +254,6 @@ def marcar(num_ref):
     if resultado not in TEXTO_RESULTADO:
         return "Resultado inválido", 400
 
+    registrar_resultado(carrito["cliente_id"], num_ref, resultado)
     carrito["resultado_guardia"] = resultado
     return redirect(url_for("guardia", num_ref=num_ref))

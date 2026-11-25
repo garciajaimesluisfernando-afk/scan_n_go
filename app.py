@@ -1,3 +1,7 @@
+import hmac
+from datetime import timedelta
+from functools import wraps
+from flask import session
 import io
 import os
 import qrcode
@@ -8,6 +12,11 @@ from markupsafe import escape
 
 load_dotenv()
 app = Flask(__name__)
+app.secret_key = os.getenv("SECRET_KEY")
+if not app.secret_key:
+    raise RuntimeError("Falta SECRET_KEY en el .env")
+app.permanent_session_lifetime = timedelta(hours=12)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 procesados = {}
 carritos = {
@@ -53,6 +62,35 @@ def qr_salida(num_ref):
     imagen.save(buffer, format="PNG")
     buffer.seek(0)
     return send_file(buffer, mimetype="image/png")
+
+PAGINA_BLOQUEADA = """<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceso restringido</title></head>
+<body style="font-family:Arial,sans-serif;text-align:center;padding:40px">
+<h1>Acceso solo para el guardia</h1>
+</body></html>"""
+
+
+def solo_guardia(funcion):
+    @wraps(funcion)
+    def envoltura(*args, **kwargs):
+        if not session.get("es_guardia"):
+            return PAGINA_BLOQUEADA, 401
+        return funcion(*args, **kwargs)
+    return envoltura
+
+
+@app.route("/acceso-guardia")
+def acceso_guardia():
+    token = request.args.get("token", "")
+    esperado = os.getenv("GUARDIA_TOKEN", "")
+    # Sin token configurado, nadie entra (evita que un token vacío coincida)
+    if esperado and hmac.compare_digest(token.encode(), esperado.encode()):
+        session["es_guardia"] = True
+        session.permanent = True
+        return "Listo. Este celular ya es del guardia. Ya puedes escanear QRs."
+    return "Token incorrecto", 401
 
 # Colores y textos del semáforo según el estado del carrito
 SEMAFORO = {
@@ -134,6 +172,7 @@ def html_botones(num_ref):
 
 
 @app.route("/guardia/<num_ref>")
+@solo_guardia
 def guardia(num_ref):
     carrito = carritos.get(num_ref)
 
@@ -149,13 +188,18 @@ def guardia(num_ref):
         return html, 404
 
     estado = carrito.get("estado", "")
-    datos = SEMAFORO.get(estado, SEMAFORO["en_revision"])
+    datos = dict(SEMAFORO.get(estado, SEMAFORO["en_revision"]))  # copia, para no alterar el original
 
     extra = ""
     if estado in ("pagado", "en_revision"):
         ya_marcado = carrito.get("resultado_guardia")
-        if ya_marcado:
-            extra = f'<p class="ref">Ya marcado: {TEXTO_RESULTADO[ya_marcado]}</p>'
+        if ya_marcado == "hubo_problema":
+            # El problema marcado por el guardia manda sobre el estado del pago
+            datos["color"] = "#c25e00"
+            datos["titulo"] = "PROBLEMA"
+            datos["mensaje"] = "El guardia registró un problema en este carrito."
+        elif ya_marcado == "todo_bien":
+            extra = '<p class="ref">Ya marcado: Todo bien</p>'
         else:
             extra = html_botones(num_ref)
 
@@ -171,6 +215,7 @@ def guardia(num_ref):
 
 
 @app.route("/guardia/<num_ref>/marcar", methods=["POST"])
+@solo_guardia
 def marcar(num_ref):
     carrito = carritos.get(num_ref)
     if carrito is None:

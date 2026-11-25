@@ -10,6 +10,7 @@ from flask import Flask, request, redirect, url_for, send_file
 from standardwebhooks import Webhook
 from markupsafe import escape
 from score import decidir_revision, registrar_resultado
+from folios import siguiente_num_ref
 
 load_dotenv()
 app = Flask(__name__)
@@ -20,10 +21,26 @@ app.permanent_session_lifetime = timedelta(hours=12)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 procesados = {}
-carritos = {
-    "1003": {"total": 0.01, "estado": "esperando_pago", "cliente_id": "cliente_demo"}
-}
+carritos = {}  # num_ref (texto) -> datos del carrito; se vacía al reiniciar
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000")
+TOTAL_PRUEBA = 0.01  # temporal, hasta que el total salga de los productos escaneados
+
+
+def crear_carrito(cliente_id, total):
+    num_ref = siguiente_num_ref()
+    carritos[num_ref] = {
+        "total": total,
+        "estado": "esperando_pago",
+        "cliente_id": cliente_id,
+    }
+    return num_ref
+
+
+@app.route("/carrito/nuevo", methods=["POST"])
+def carrito_nuevo():
+    # El total lo pone el servidor, nunca el celular del cliente
+    num_ref = crear_carrito("cliente_demo", TOTAL_PRUEBA)
+    return {"num_ref": num_ref, **carritos[num_ref]}, 201
 
 
 @app.route("/webhook", methods=["POST"])

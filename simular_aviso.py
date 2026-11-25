@@ -11,32 +11,37 @@ load_dotenv()
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 
 # Elige el caso: "bueno", "monto_distinto" o "desconocido"
-# También puedes pasarlo al correr:  python simular_aviso.py monto_distinto
+# Uso:  python simular_aviso.py <caso> <num_ref>
+# Ejemplo:  python simular_aviso.py bueno 2001
 CASO = "bueno"
 if len(sys.argv) > 1:
     CASO = sys.argv[1]
+NUM_REF = sys.argv[2] if len(sys.argv) > 2 else None
+if CASO != "desconocido" and NUM_REF is None:
+    print("Falta el número de carrito. Ejemplo: python simular_aviso.py bueno 2001")
+    sys.exit(1)
 
 CASOS = {
     # Todo coincide: el carrito pasa a "pagado" (verde)
     "bueno": {
         "type": "codi.qr.payment_received",
-        "numRef": "1003",
+        "numRef": NUM_REF,
         "amount": 0.01,
-        "transactionId": "PRUEBA-0001",
+        "transactionId": f"PRUEBA-BUENO-{NUM_REF}",
     },
     # El monto no coincide con el total del carrito: pasa a "en_revision" (rojo)
     "monto_distinto": {
         "type": "codi.qr.payment_received",
-        "numRef": "1003",
+        "numRef": NUM_REF,
         "amount": 5.00,
-        "transactionId": "PRUEBA-0002",
+        "transactionId": f"PRUEBA-MONTO-{NUM_REF}",
     },
     # El numRef no existe en carritos: responde "carrito desconocido"
     "desconocido": {
         "type": "codi.qr.payment_received",
-        "numRef": "9999",
+        "numRef": "9999999",
         "amount": 0.01,
-        "transactionId": "PRUEBA-0003",
+        "transactionId": "PRUEBA-DESCONOCIDO",
     },
 }
 

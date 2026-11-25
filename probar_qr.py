@@ -1,5 +1,6 @@
 import os
 import io
+import sys
 import base64
 import requests
 import qrcode
@@ -32,7 +33,9 @@ def crear_cobro(num_ref, monto, concepto):
 
 
 if __name__ == "__main__":
-    cobro_id, imagen = crear_cobro(1003, 0.01, "prueba scan n go")
+    if len(sys.argv) < 2:
+        sys.exit("Falta el número de carrito. Ejemplo: python probar_qr.py 2001")
+    cobro_id, imagen = crear_cobro(sys.argv[1], 0.01, "prueba scan n go")
     print("id del cobro:", cobro_id)
 
     # Guardar el QR como imagen para escanearlo

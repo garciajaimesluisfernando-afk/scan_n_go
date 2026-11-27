@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <h1>Guardia</h1>
+  <p>Escanea el QR de salida del cliente.</p>
+  <div id="lector"></div>
+  <button class="grande" id="camara">Escanear QR de salida</button>
+  <p id="aviso"></p>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    const boton = document.getElementById("camara");
+    const aviso = document.getElementById("aviso");
+
+    boton.onclick = async () => {
+      boton.disabled = true;
+      aviso.textContent = "Apunta al QR del cliente";
+      try {
+        const lector = new Html5Qrcode("lector", {
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
+        });
+        let leido = false;
+        await lector.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 250 },
+          (texto) => {
+            if (leido) return;
+            // Solo se acepta un QR de salida; se usa el número, no la dirección completa
+            const hallado = texto.match(/\/guardia\/(\d{1,7})$/);
+            if (!hallado) { aviso.textContent = "Ese no es un QR de salida"; return; }
+            leido = true;
+            location.href = "/guardia/" + hallado[1];
+          }
+        );
+      } catch (e) {
+        boton.disabled = false;
+        aviso.textContent = "No se pudo abrir la cámara. Revisa el permiso.";
+      }
+    };
+
+    // Al volver con "atrás", se recarga para que el botón funcione
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+  </script>
+{% endblock %}

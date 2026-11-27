@@ -1,0 +1,57 @@
+"""Llamadas a la API de pey para el enlace de pago (docs.pey.mx)."""
+import os
+
+import requests
+
+API = "https://api.pey.mx"
+
+
+class ErrorPey(Exception):
+    def __init__(self, mensaje, status=None):
+        super().__init__(mensaje)
+        self.status = status
+
+
+def _pedir(metodo, ruta, cuerpo=None):
+    llave = os.getenv("PEY_API_KEY")
+    if not llave:
+        raise ErrorPey("Falta PEY_API_KEY en el .env")
+    try:
+        r = requests.request(
+            metodo,
+            API + ruta,
+            headers={"Authorization": f"Bearer {llave}"},
+            json=cuerpo,
+            timeout=10,
+        )
+    except requests.RequestException as e:
+        raise ErrorPey(f"Sin conexión con pey: {type(e).__name__}")
+    if not r.ok:
+        raise ErrorPey(f"pey respondió {r.status_code}: {r.text[:300]}", r.status_code)
+    try:
+        return r.json()
+    except ValueError:
+        raise ErrorPey("pey no devolvió JSON", r.status_code)
+
+
+def crear_enlace(num_ref, monto, base_url):
+    """Devuelve (id, url) del enlace nuevo."""
+    datos = _pedir("POST", "/payment-link/create", {
+        "amount": monto,
+        "successUrl": f"{base_url}/pago/exito/{num_ref}",
+        "backUrl": f"{base_url}/pago/cancelado/{num_ref}",
+        "hasTip": False,
+        "clientReferenceId": num_ref,
+    })
+    if not datos.get("id") or not datos.get("url"):
+        raise ErrorPey("La respuesta de pey no trae id y url")
+    return datos["id"], datos["url"]
+
+
+def actualizar_enlace(enlace_id, monto):
+    """Cambia el monto. pey solo lo permite si el enlace sigue en pending."""
+    _pedir("POST", "/payment-link/update", {"paymentLinkId": enlace_id, "amount": monto})
+
+
+def consultar_enlace(enlace_id):
+    return _pedir("GET", f"/payment-link/{enlace_id}")

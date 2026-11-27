@@ -1,4 +1,6 @@
 import hmac
+import threading
+import time
 from datetime import timedelta
 from functools import wraps
 from flask import session
@@ -12,6 +14,7 @@ from markupsafe import escape
 from score import decidir_revision, registrar_resultado
 from folios import siguiente_num_ref
 from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO
+from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace
 
 load_dotenv()
 app = Flask(__name__)
@@ -23,7 +26,13 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 procesados = {}
 carritos = {}  # num_ref (texto) -> datos del carrito; se vacía al reiniciar
-BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000")
+BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000").rstrip("/")
+# Freno de seguridad mientras se prueba con dinero real
+MONTO_MAXIMO = float(os.getenv("MONTO_MAXIMO", "1.00"))
+ESPERA_MAXIMA = 15 * 60  # segundos en "processing" antes de mandar a revisión
+CADA_CUANTO = 5  # segundos mínimos entre consultas a pey desde la pantalla
+EN_ESPERA = ("esperando_pago", "confirmando_pago")
+candado = threading.Lock()  # el aviso y la pantalla pueden llegar a la vez
 
 
 def crear_carrito(cliente_id):
@@ -53,6 +62,73 @@ def datos_publicos(num_ref):
     }
 
 
+def marcar_pagado(carrito, metodo):
+    carrito["estado"] = "pagado"
+    carrito["pagado_con"] = metodo
+    # Se decide una sola vez; el guardia no ve el score
+    carrito["revisar"] = decidir_revision(carrito["cliente_id"])
+
+
+def revisar_enlace(num_ref):
+    """Pregunta a pey cómo va el enlace y actualiza el carrito.
+
+    Es el ÚNICO lugar donde un pago por enlace puede marcar "pagado".
+    """
+    carrito = carritos[num_ref]
+    enlace_id = carrito.get("enlace_id")
+    if not enlace_id:
+        return
+    carrito["ultima_consulta"] = time.time()
+    enlace = consultar_enlace(enlace_id)  # puede lanzar ErrorPey
+    status = enlace.get("status")
+    print(f"enlace del carrito {num_ref}: {status}, monto {enlace.get('amount')}")
+    # Solo montos, nunca el metadata (trae datos bancarios)
+    for pago in enlace.get("transactions") or []:
+        print(f"  cobrado {pago.get('amount')} desglose {pago.get('amountBreakdown')}")
+
+    with candado:
+        estado = carrito["estado"]
+        # Ya se pagó por otro camino y además llega el pago del enlace
+        if estado == "pagado" and carrito.get("pagado_con") != "enlace" and status == "paid":
+            carrito["estado"] = "en_revision"
+            return
+        if estado not in ("abierto",) + EN_ESPERA:
+            return
+
+        if status == "paid":
+            monto = enlace.get("amount")
+            coincide = (
+                monto is not None
+                and round(monto, 2) == round(carrito["total"], 2)
+                # Mismos productos que cuando se tocó Pagar
+                and carrito["productos"] == carrito.get("cobrado")
+            )
+            if coincide:
+                marcar_pagado(carrito, "enlace")
+            else:
+                carrito["estado"] = "en_revision"
+        elif status == "processing":
+            desde = carrito.setdefault("procesando_desde", time.time())
+            vencido = time.time() - desde > ESPERA_MAXIMA
+            carrito["estado"] = "en_revision" if vencido else "confirmando_pago"
+        elif status == "partial":
+            carrito["estado"] = "en_revision"
+        elif status == "pending" and estado == "confirmando_pago":
+            carrito["estado"] = "esperando_pago"
+            carrito.pop("procesando_desde", None)
+        # Cualquier otro status nunca se trata como pagado
+
+
+def intentar_revisar(num_ref):
+    """Como revisar_enlace, pero si pey falla solo lo anota. True si respondió."""
+    try:
+        revisar_enlace(num_ref)
+        return True
+    except ErrorPey as e:
+        print("No se pudo consultar el enlace:", e)
+        return False
+
+
 @app.route("/")
 def inicio():
     abiertos = [(n, carritos[n]) for n in session.get("mis_carritos", []) if n in carritos]
@@ -80,6 +156,11 @@ def carrito_datos(num_ref):
     local = request.host.split(":")[0] in ("localhost", "127.0.0.1")
     if num_ref not in carritos or not (local or es_mio(num_ref)):
         return {"error": "Carrito no encontrado"}, 404
+    # Respaldo por si el aviso se atrasa o no llega
+    carrito = carritos[num_ref]
+    hace = time.time() - carrito.get("ultima_consulta", 0)
+    if carrito["estado"] in EN_ESPERA and hace >= CADA_CUANTO:
+        intentar_revisar(num_ref)
     return datos_publicos(num_ref)
 
 
@@ -102,11 +183,68 @@ def carrito_pagar(num_ref):
     if not es_mio(num_ref):
         return {"error": "Carrito no encontrado"}, 404
     carrito = carritos[num_ref]
-    if carrito["estado"] != "abierto" or not carrito["productos"]:
-        return {"error": "Este carrito no se puede pagar"}, 409
-    # A partir de aquí no se edita; el cobro con pey se conecta en el siguiente paso
-    carrito["estado"] = "esperando_pago"
-    return datos_publicos(num_ref)
+    with candado:
+        if carrito["estado"] != "abierto" or not carrito["productos"]:
+            return {"error": "Este carrito no se puede pagar"}, 409
+        if carrito["total"] > MONTO_MAXIMO:
+            return {"error": f"En pruebas el máximo es ${MONTO_MAXIMO:.2f}"}, 400
+        # A partir de aquí no se edita (y un doble toque ya no pasa)
+        carrito["estado"] = "esperando_pago"
+
+    try:
+        if carrito.get("enlace_id"):
+            # Un solo enlace por carrito: se actualiza el monto del mismo
+            actualizar_enlace(carrito["enlace_id"], carrito["total"])
+        else:
+            carrito["enlace_id"], carrito["enlace_url"] = crear_enlace(
+                num_ref, carrito["total"], BASE_URL
+            )
+    except ErrorPey as e:
+        print("No se pudo preparar el enlace:", e)
+        with candado:
+            if carrito["estado"] == "esperando_pago":
+                carrito["estado"] = "abierto"
+        if e.status == 409:  # el enlace ya no está pending
+            intentar_revisar(num_ref)
+        return {"error": "No se pudo iniciar el pago. Intenta otra vez."}, 502
+
+    carrito["cobrado"] = dict(carrito["productos"])
+    return {**datos_publicos(num_ref), "url_pago": carrito["enlace_url"]}
+
+
+@app.route("/pago/exito/<num_ref>")
+def pago_exito(num_ref):
+    # Llegar aquí NO prueba el pago: se le pregunta a pey
+    if not es_mio(num_ref):
+        return redirect(url_for("inicio"))
+    intentar_revisar(num_ref)
+    return redirect(url_for("ver_carrito", num_ref=num_ref))
+
+
+@app.route("/pago/cancelado/<num_ref>")
+def pago_cancelado(num_ref):
+    if not es_mio(num_ref):
+        return redirect(url_for("inicio"))
+    carrito = carritos[num_ref]
+    # Solo se reabre si pey confirma que el enlace sigue sin pagarse
+    if carrito["estado"] == "esperando_pago" and intentar_revisar(num_ref):
+        with candado:
+            if carrito["estado"] == "esperando_pago":
+                carrito["estado"] = "abierto"
+    return redirect(url_for("ver_carrito", num_ref=num_ref))
+
+
+def aviso_enlace(datos):
+    num_ref = str(datos.get("clientReferenceId", ""))
+    carrito = carritos.get(num_ref)
+    if carrito is None:
+        return "carrito desconocido", 200
+    if carrito.get("enlace_id") != datos.get("paymentLinkId"):
+        return "enlace desconocido", 200
+    # El aviso solo despierta la consulta: el status que manda no se usa
+    if not intentar_revisar(num_ref):
+        return "no se pudo confirmar", 503
+    return f"carrito {carrito['estado']}", 200
 
 
 @app.route("/webhook", methods=["POST"])
@@ -117,7 +255,9 @@ def webhook():
         return "firma invalida", 401
     print("firma valida")
     datos = request.get_json()
-    if datos["type"] != "codi.qr.payment_received":
+    if datos.get("type") == "payment_link.status_updated":
+        return aviso_enlace(datos)
+    if datos.get("type") != "codi.qr.payment_received":
         return "ignorado", 200
     if datos["transactionId"] in procesados:
         return "duplicado", 200
@@ -125,19 +265,18 @@ def webhook():
     if carrito is None:
         return "carrito desconocido", 200
 
-    # Un pago nuevo para un carrito que ya no espera pago se revisa
-    if carrito["estado"] != "esperando_pago":
-        carrito["estado"] = "en_revision"
-        return "pago repetido", 200
+    with candado:
+        # Un pago nuevo para un carrito que ya no espera pago se revisa
+        if carrito["estado"] != "esperando_pago":
+            carrito["estado"] = "en_revision"
+            return "pago repetido", 200
 
-    if round(datos["amount"], 2) != round(carrito["total"], 2):
-        carrito["estado"] = "en_revision"
-        return "monto distinto", 200
+        if round(datos["amount"], 2) != round(carrito["total"], 2):
+            carrito["estado"] = "en_revision"
+            return "monto distinto", 200
 
-    carrito["estado"] = "pagado"
-    # Se decide una sola vez; el guardia no ve el score
-    carrito["revisar"] = decidir_revision(carrito["cliente_id"])
-    procesados[datos["transactionId"]] = True
+        marcar_pagado(carrito, "qr")
+        procesados[datos["transactionId"]] = True
     return "ok", 200
 
 
@@ -182,8 +321,14 @@ def acceso_guardia():
     if esperado and hmac.compare_digest(token.encode(), esperado.encode()):
         session["es_guardia"] = True
         session.permanent = True
-        return "Listo. Este celular ya es del guardia. Ya puedes escanear QRs."
+        return redirect(url_for("guardia_inicio"))
     return "Token incorrecto", 401
+
+@app.route("/guardia")
+@solo_guardia
+def guardia_inicio():
+    return render_template("guardia_inicio.html")
+
 
 # Colores y textos del semáforo según el estado del carrito
 SEMAFORO = {
@@ -196,6 +341,16 @@ SEMAFORO = {
         "color": "#e0b000",
         "titulo": "REVISAR",
         "mensaje": "Todavía no se confirma el pago.",
+    },
+    "confirmando_pago": {
+        "color": "#e0b000",
+        "titulo": "REVISAR",
+        "mensaje": "El pago se está confirmando.",
+    },
+    "abierto": {
+        "color": "#e0b000",
+        "titulo": "REVISAR",
+        "mensaje": "Este carrito todavía no se paga.",
     },
     "en_revision": {
         "color": "#d83a3a",
@@ -245,6 +400,7 @@ PAGINA_GUARDIA = """<!doctype html>
   <p>{mensaje}</p>
   <p class="ref">Carrito {num_ref} · Total ${total:.2f}</p>
   {extra}
+  <p><a href="/guardia" style="color:white;font-size:1.3rem">Escanear otro QR</a></p>
 </body>
 </html>"""
 

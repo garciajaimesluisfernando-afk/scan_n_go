@@ -12,7 +12,14 @@
     </form>
   {% elif carrito.estado == "esperando_pago" %}
     <p class="total">Completa tu pago</p>
-    <p>Esta pantalla cambia sola cuando se confirme.</p>
+    <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
+    {% if carrito.enlace_url %}
+      <p><a href="{{ carrito.enlace_url }}">Abrir la página de pago</a></p>
+      <p><a href="{{ url_for('pago_cancelado', num_ref=num_ref) }}">Todavía no pago: cambiar productos</a></p>
+    {% endif %}
+  {% elif carrito.estado == "confirmando_pago" %}
+    <p class="total">Confirmando tu pago…</p>
+    <p>Puede tardar hasta 15 minutos. No vuelvas a pagar.</p>
   {% elif carrito.estado == "pagado" %}
     <p class="total">Pago confirmado</p>
     <p>Muestra este QR al guardia en la salida.</p>
@@ -90,9 +97,11 @@
           } else {
             avisar(datos.error, "mal");
           }
+          // Si el pago falló, se refresca el botón (o el estado del carrito)
+          if (ruta === "/pagar") actualizar();
           return;
         }
-        if (ruta === "/pagar") { location.reload(); return; }
+        if (ruta === "/pagar") { location.href = datos.url_pago; return; }
         pintar(datos);
         if (ruta === "/agregar") avisar("Agregado: " + datos.agregado, "bien");
         else avisar("");
@@ -110,10 +119,16 @@
     }
     actualizar();
     // Mientras se espera el pago, se pregunta cada 3 segundos
-    if (estado === "esperando_pago") setInterval(actualizar, 3000);
+    if (estado === "esperando_pago" || estado === "confirmando_pago") setInterval(actualizar, 3000);
+    // Al volver con "atrás" desde pey, se recarga para ver el estado real
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 
     if (estado === "abierto") {
-      document.getElementById("pagar").onclick = () => enviar("/pagar");
+      document.getElementById("pagar").onclick = (e) => {
+        e.target.disabled = true;  // evita el doble toque
+        avisar("Abriendo el pago…");
+        enviar("/pagar");
+      };
 
       document.getElementById("manual").onsubmit = (e) => {
         e.preventDefault();

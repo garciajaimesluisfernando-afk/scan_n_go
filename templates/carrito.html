@@ -34,8 +34,10 @@
     <p>Hay que revisar el pago de este carrito.</p>
   {% endif %}
 
-  <ul id="lista"></ul>
-  <p class="total">Total: $<span id="total">0.00</span></p>
+  <div class="ticket">
+    <ul id="lista"></ul>
+    <p class="total suma">Total <strong>$<span id="total">0.00</span></strong></p>
+  </div>
 
   {% if carrito.estado == "abierto" %}
     <button class="grande" id="pagar" disabled>Pagar en este celular</button>

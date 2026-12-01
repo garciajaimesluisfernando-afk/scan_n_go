@@ -1,15 +1,18 @@
 {% extends "base.html" %}
 {% block contenido %}
-  <h1>Scan &amp; Go</h1>
+  <h1 class="lema">Escanea, paga y sal sin fila</h1>
+  <p>Arma tu carrito con la cámara y paga desde tu celular.</p>
   <button class="grande" id="nuevo">Crear carrito nuevo</button>
 
   {% if abiertos %}
     <h2>Mis carritos</h2>
-    <ul>
+    <ul class="abiertos">
       {% for num, c in abiertos %}
         <li>
-          <a href="{{ url_for('ver_carrito', num_ref=num) }}">Carrito {{ num }}</a>
-          <span>${{ "%.2f"|format(c.total) }}</span>
+          <a href="{{ url_for('ver_carrito', num_ref=num) }}">
+            <span>Carrito {{ num }}</span>
+            <span>${{ "%.2f"|format(c.total) }}</span>
+          </a>
         </li>
       {% endfor %}
     </ul>

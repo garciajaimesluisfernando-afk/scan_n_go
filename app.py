@@ -1,3 +1,4 @@
+import base64
 import hmac
 import threading
 import time
@@ -14,7 +15,7 @@ from markupsafe import escape
 from score import decidir_revision, registrar_resultado
 from folios import siguiente_num_ref
 from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO
-from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace
+from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace, crear_qr
 
 load_dotenv()
 app = Flask(__name__)
@@ -32,6 +33,7 @@ MONTO_MAXIMO = float(os.getenv("MONTO_MAXIMO", "1.00"))
 ESPERA_MAXIMA = 15 * 60  # segundos en "processing" antes de mandar a revisión
 CADA_CUANTO = 5  # segundos mínimos entre consultas a pey desde la pantalla
 EN_ESPERA = ("esperando_pago", "confirmando_pago")
+QR_DURACION = 600  # segundos que vive el QR de cobro
 candado = threading.Lock()  # el aviso y la pantalla pueden llegar a la vez
 
 
@@ -190,6 +192,7 @@ def carrito_pagar(num_ref):
             return {"error": f"En pruebas el máximo es ${MONTO_MAXIMO:.2f}"}, 400
         # A partir de aquí no se edita (y un doble toque ya no pasa)
         carrito["estado"] = "esperando_pago"
+        carrito["metodo"] = "enlace"
 
     try:
         if carrito.get("enlace_id"):
@@ -210,6 +213,41 @@ def carrito_pagar(num_ref):
 
     carrito["cobrado"] = dict(carrito["productos"])
     return {**datos_publicos(num_ref), "url_pago": carrito["enlace_url"]}
+
+
+@app.route("/carrito/<num_ref>/pagar-qr", methods=["POST"])
+def carrito_pagar_qr(num_ref):
+    if not es_mio(num_ref):
+        return {"error": "Carrito no encontrado"}, 404
+    carrito = carritos[num_ref]
+    with candado:
+        if carrito["estado"] != "abierto" or not carrito["productos"]:
+            return {"error": "Este carrito no se puede pagar"}, 409
+        if carrito["total"] > MONTO_MAXIMO:
+            return {"error": f"En pruebas el máximo es ${MONTO_MAXIMO:.2f}"}, 400
+        carrito["estado"] = "esperando_pago"
+        carrito["metodo"] = "qr"
+        carrito["cobrado"] = dict(carrito["productos"])
+
+    qr = carrito.get("qr")
+    # Se reutiliza el QR si no ha vencido y el total es el mismo
+    if not (qr and qr["total"] == carrito["total"] and time.time() < qr["vence"]):
+        try:
+            qr_id, texto = crear_qr(num_ref, carrito["total"], QR_DURACION)
+        except ErrorPey as e:
+            print("No se pudo crear el QR:", e)
+            with candado:
+                if carrito["estado"] == "esperando_pago":
+                    carrito["estado"] = "abierto"
+            return {"error": "No se pudo crear el QR. Intenta otra vez."}, 502
+        print(f"QR del carrito {num_ref}: id {qr_id}")
+        carrito["qr"] = {
+            "id": qr_id,
+            "texto": texto,
+            "total": carrito["total"],
+            "vence": time.time() + QR_DURACION,
+        }
+    return datos_publicos(num_ref)
 
 
 @app.route("/pago/exito/<num_ref>")
@@ -247,6 +285,39 @@ def aviso_enlace(datos):
     return f"carrito {carrito['estado']}", 200
 
 
+def aviso_qr(datos):
+    transaccion = datos["transactionId"]
+    carrito = carritos.get(str(datos["numRef"]))
+    if carrito is None:
+        return "carrito desconocido", 200
+    # Solo montos e ids, nunca el metadata (trae datos bancarios)
+    print(f"pago QR del carrito {datos['numRef']}: monto {datos['amount']}, "
+          f"codiQrId {datos.get('codiQrId')}")
+
+    with candado:
+        # Dentro del candado: dos avisos iguales no pasan a la vez
+        if transaccion in procesados:
+            return "duplicado", 200
+
+        # Un pago nuevo para un carrito que ya no espera pago se revisa
+        if carrito["estado"] != "esperando_pago":
+            carrito["estado"] = "en_revision"
+            return "pago repetido", 200
+
+        if round(datos["amount"], 2) != round(carrito["total"], 2):
+            carrito["estado"] = "en_revision"
+            return "monto distinto", 200
+
+        # Mismos productos que cuando se tocó Pagar (pan y agua cuestan igual)
+        if carrito["productos"] != carrito.get("cobrado"):
+            carrito["estado"] = "en_revision"
+            return "productos distintos", 200
+
+        marcar_pagado(carrito, "qr")
+        procesados[transaccion] = True
+    return "ok", 200
+
+
 @app.route("/webhook", methods=["POST"])
 def webhook():
     try:
@@ -259,25 +330,7 @@ def webhook():
         return aviso_enlace(datos)
     if datos.get("type") != "codi.qr.payment_received":
         return "ignorado", 200
-    if datos["transactionId"] in procesados:
-        return "duplicado", 200
-    carrito = carritos.get(datos["numRef"])
-    if carrito is None:
-        return "carrito desconocido", 200
-
-    with candado:
-        # Un pago nuevo para un carrito que ya no espera pago se revisa
-        if carrito["estado"] != "esperando_pago":
-            carrito["estado"] = "en_revision"
-            return "pago repetido", 200
-
-        if round(datos["amount"], 2) != round(carrito["total"], 2):
-            carrito["estado"] = "en_revision"
-            return "monto distinto", 200
-
-        marcar_pagado(carrito, "qr")
-        procesados[datos["transactionId"]] = True
-    return "ok", 200
+    return aviso_qr(datos)
 
 
 @app.route("/qr-salida/<num_ref>")
@@ -328,6 +381,38 @@ def acceso_guardia():
 @solo_guardia
 def guardia_inicio():
     return render_template("guardia_inicio.html")
+
+
+@app.route("/cobro")
+@solo_guardia
+def cobro_buscar():
+    num_ref = request.args.get("num", "").strip()
+    if num_ref.isdigit():
+        return redirect(url_for("cobro", num_ref=num_ref))
+    return redirect(url_for("guardia_inicio"))
+
+
+@app.route("/cobro/<num_ref>")
+@solo_guardia
+def cobro(num_ref):
+    """Pantalla aparte (compu o caja) que muestra el QR de cobro."""
+    carrito = carritos.get(num_ref)
+    if carrito is None:
+        return render_template("cobro.html", num_ref=num_ref, carrito=None), 404
+    imagen = None
+    qr = carrito.get("qr")
+    vigente = (
+        carrito["estado"] == "esperando_pago"
+        and carrito.get("metodo") == "qr"
+        and qr is not None
+        and qr["total"] == carrito["total"]
+        and time.time() < qr["vence"]
+    )
+    if vigente:
+        buffer = io.BytesIO()
+        qrcode.make(qr["texto"]).save(buffer, format="PNG")
+        imagen = base64.b64encode(buffer.getvalue()).decode()
+    return render_template("cobro.html", num_ref=num_ref, carrito=carrito, imagen=imagen)
 
 
 # Colores y textos del semáforo según el estado del carrito

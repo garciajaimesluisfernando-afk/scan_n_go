@@ -1,4 +1,4 @@
-"""Llamadas a la API de pey para el enlace de pago (docs.pey.mx)."""
+"""Llamadas a la API de pey: enlace de pago y QR de cobro (docs.pey.mx)."""
 import os
 
 import requests
@@ -55,3 +55,16 @@ def actualizar_enlace(enlace_id, monto):
 
 def consultar_enlace(enlace_id):
     return _pedir("GET", f"/payment-link/{enlace_id}")
+
+
+def crear_qr(num_ref, monto, duracion):
+    """Crea un cobro con QR CoDi. Devuelve (id, texto del QR)."""
+    datos = _pedir("POST", "/codi/qr", {
+        "amount": monto,
+        "concept": "prueba scan n go",
+        "expiration": duracion,  # segundos
+        "numRef": num_ref,  # numérico, máximo 7 dígitos
+    })
+    if not datos.get("id") or not datos.get("qrString"):
+        raise ErrorPey("La respuesta de pey no trae id y qrString")
+    return datos["id"], datos["qrString"]

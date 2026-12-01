@@ -6,6 +6,12 @@
   <button class="grande" id="camara">Escanear QR de salida</button>
   <p id="aviso"></p>
 
+  <h2>Cobrar con QR</h2>
+  <form action="/cobro" method="get">
+    <input name="num" inputmode="numeric" placeholder="Número de carrito" required>
+    <button class="grande" type="submit">Mostrar QR de cobro</button>
+  </form>
+
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
     const boton = document.getElementById("camara");

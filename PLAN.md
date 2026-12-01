@@ -1,6 +1,6 @@
 PLAN: Scan & Go con semáforo de salida
 
-Borrador v4 (27 nov 2026). Hackatón México 2026: pago digital con CoDi y la API de pey.
+Borrador v4 (actualizado el 30 nov 2026). Hackatón México 2026: pago digital con CoDi y la API de pey.
 
 1. Problema
 
@@ -161,7 +161,7 @@ Resumen para el dueño escrito por un modelo de IA a partir de las revisiones.
 Reconocimiento de productos a granel con foto.
 8. Seguridad
 Llaves de pey y authtoken de ngrok en variables de entorno o configuración local; .env fuera del repo. Nunca pegar llaves ni tokens en chats.
-Authtoken de ngrok: revisado el 27 nov, no se encontraron llaves ni tokens en el historial del repo. Decisión del 27 nov: se considera de bajo riesgo y no se resetea por ahora; es recomendable hacerlo antes de publicar el repo.
+Authtoken de ngrok: revisado el 27 nov, no se encontraron llaves ni tokens en el historial del repo. Reseteado (hecho).
 Validar origen del webhook (firma Standard Webhooks). Hecho.
 No usar datos reales de clientes en el demo; el metadata del aviso trae datos bancarios del pagador.
 Proteger la vista del guardia: hecho con GUARDIA_TOKEN y sesión (ver 4.7).
@@ -177,7 +177,7 @@ Cómo ligar el carrito en los avisos CoDi más allá de numRef (el metadata que 
 Que codiQrId coincida con el id devuelto al crear el QR.
 Criterios de evaluación del hackatón y fecha exacta de entrega (la parte remota se entrega el 12 dic 2026).
 Cómo se identifica al cliente en el demo.
-Prueba real del enlace desde la app: cuándo llegan pending y processing, si redirige a successUrl y el desglose del cargo extra.
+Prueba real del enlace desde la app (pago sin completar, ver avance al 30 nov): cuándo llegan pending y processing, si redirige a successUrl y el desglose del cargo extra.
 Conectar el QR de cobro al botón de pago.
 Corregir el código de barras del cómic en productos.json (7509997025649 no es válido).
 
@@ -205,3 +205,10 @@ Avance al 27 nov
 Hecho: botón Pagar conectado al enlace de pago (crear, actualizar, consultar, aviso, éxito y cancelar), prueba sin dinero probar_flujo_enlace.py (TODO BIEN) y escáner del guardia. Probadas en celular las pantallas verde y azul con pago simulado.
 
 Sigue: prueba real del enlace, QR de cobro, panel del dueño (si hay tiempo), despliegue público, README, video demo y pitch. Entrega de la parte remota: 12 dic 2026.
+
+Avance al 30 nov
+
+Prueba real del enlace desde la app: se llegó a la página de pey, pero no se completó el pago. Falta confirmarlo.
+Observado: comisión de unos 2 pesos al pagar con el enlace.
+Observado: la página pide el número de celular y la notificación llega desde el banco. En una prueba del 29 nov tardó varios minutos (causa sin identificar).
+Decisión de siguiente paso: conectar el QR de cobro como segunda opción.

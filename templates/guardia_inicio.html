@@ -30,11 +30,11 @@
           { fps: 10, qrbox: 250 },
           (texto) => {
             if (leido) return;
-            // Solo se acepta un QR de salida; se usa el número, no la dirección completa
-            const hallado = texto.match(/\/guardia\/(\d{1,7})$/);
+            // Solo se acepta un QR de salida; se usa el código, no la dirección completa
+            const hallado = texto.match(/\/salida\/([A-Za-z0-9_-]{16,64})$/);
             if (!hallado) { aviso.textContent = "Ese no es un QR de salida"; return; }
             leido = true;
-            location.href = "/guardia/" + hallado[1];
+            location.href = "/salida/" + hallado[1];
           }
         );
       } catch (e) {

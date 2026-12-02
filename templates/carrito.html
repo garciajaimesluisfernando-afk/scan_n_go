@@ -25,6 +25,9 @@
   {% elif carrito.estado == "confirmando_pago" %}
     <p class="total">Confirmando tu pago…</p>
     <p>Puede tardar hasta 15 minutos. No vuelvas a pagar.</p>
+  {% elif carrito.estado == "pagado" and carrito.get("qr_usado_en") %}
+    <p class="total">Salida registrada</p>
+    <p>Tu QR ya se usó. Gracias por tu compra.</p>
   {% elif carrito.estado == "pagado" %}
     <p class="total">Pago confirmado</p>
     <p>Muestra este QR al guardia en la salida.</p>

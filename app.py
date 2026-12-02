@@ -8,6 +8,7 @@ from flask import session
 import io
 import os
 import qrcode
+import secrets
 from dotenv import load_dotenv
 from flask import Flask, request, redirect, url_for, send_file, render_template
 from standardwebhooks import Webhook
@@ -69,6 +70,8 @@ def marcar_pagado(carrito, metodo):
     carrito["pagado_con"] = metodo
     # Se decide una sola vez; el guardia no ve el score
     carrito["revisar"] = decidir_revision(carrito["cliente_id"])
+    # Código secreto del QR de salida: no se puede adivinar ni armar a mano
+    carrito["token_salida"] = secrets.token_urlsafe(16)
 
 
 def revisar_enlace(num_ref):
@@ -340,13 +343,18 @@ def qr_salida(num_ref):
         return "carrito desconocido", 404
     if not (es_mio(num_ref) or session.get("es_guardia")):
         return "sin acceso", 403
-    if carrito["estado"] != "pagado":
+    if carrito["estado"] != "pagado" or not carrito.get("token_salida"):
         return "carrito no pagado", 403
-    imagen = qrcode.make(f"{BASE_URL}/guardia/{num_ref}")
+    if carrito.get("qr_usado_en"):
+        return "QR ya usado", 410
+    # El QR lleva un código secreto de un solo uso, no el número del carrito
+    imagen = qrcode.make(f"{BASE_URL}/salida/{carrito['token_salida']}")
     buffer = io.BytesIO()
     imagen.save(buffer, format="PNG")
     buffer.seek(0)
-    return send_file(buffer, mimetype="image/png")
+    respuesta = send_file(buffer, mimetype="image/png")
+    respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
 
 PAGINA_BLOQUEADA = """<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
@@ -590,3 +598,52 @@ def marcar(num_ref):
     registrar_resultado(carrito["cliente_id"], num_ref, resultado)
     carrito["resultado_guardia"] = resultado
     return redirect(url_for("guardia", num_ref=num_ref))
+
+
+def carrito_por_token(token):
+    """Busca el carrito dueño de un código de salida. Devuelve (num_ref, carrito)."""
+    for num_ref, carrito in carritos.items():
+        guardado = carrito.get("token_salida")
+        if guardado and hmac.compare_digest(guardado.encode(), token.encode()):
+            return num_ref, carrito
+    return None, None
+
+
+@app.route("/salida/<token>")
+@solo_guardia
+def salida(token):
+    """Aquí llega el guardia al escanear el QR de salida. Solo funciona una vez."""
+    num_ref, carrito = carrito_por_token(token)
+    if carrito is None:
+        html = PAGINA_GUARDIA.format(
+            color="#d83a3a",
+            titulo="NO VÁLIDO",
+            mensaje="Este QR no corresponde a ningún carrito.",
+            num_ref="-",
+            total=0,
+            extra="",
+        )
+        return html, 404
+
+    usado = None
+    with candado:  # dos escaneos a la vez: solo el primero gasta el QR
+        if carrito.get("qr_usado_en"):
+            usado = carrito["qr_usado_en"]
+        elif carrito["estado"] == "pagado":
+            carrito["qr_usado_en"] = time.time()
+
+    if usado is None:
+        # Primer escaneo (o carrito en revisión, que no gasta el QR): al semáforo
+        return redirect(url_for("guardia", num_ref=num_ref))
+
+    hora = time.strftime("%H:%M:%S", time.localtime(usado))
+    html = PAGINA_GUARDIA.format(
+        color="#d83a3a",
+        titulo="YA USADO",
+        mensaje=f"Este QR ya se escaneó a las {hora}.",
+        num_ref=escape(num_ref),
+        total=float(carrito.get("total", 0)),
+        extra=f'<p><a href="{url_for("guardia", num_ref=num_ref)}" '
+              f'style="color:white;font-size:1.1rem">Ver el carrito</a></p>',
+    )
+    return html, 410

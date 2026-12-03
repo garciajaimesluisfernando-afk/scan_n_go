@@ -15,6 +15,7 @@ from standardwebhooks import Webhook
 from markupsafe import escape
 from score import decidir_revision, registrar_resultado
 from folios import siguiente_num_ref
+import almacen
 from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO
 from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace, crear_qr
 
@@ -26,8 +27,9 @@ if not app.secret_key:
 app.permanent_session_lifetime = timedelta(hours=12)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
-procesados = {}
-carritos = {}  # num_ref (texto) -> datos del carrito; se vacía al reiniciar
+# carritos: num_ref (texto) -> datos del carrito
+# procesados: transactionId de los pagos ya contados
+carritos, procesados = almacen.cargar()
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000").rstrip("/")
 # Freno de seguridad mientras se prueba con dinero real
 MONTO_MAXIMO = float(os.getenv("MONTO_MAXIMO", "1.00"))
@@ -38,14 +40,22 @@ QR_DURACION = 600  # segundos que vive el QR de cobro
 candado = threading.Lock()  # el aviso y la pantalla pueden llegar a la vez
 
 
+@app.after_request
+def guardar_cambios(respuesta):
+    # Antes de contestar, se guarda en disco lo que haya cambiado
+    almacen.guardar(carritos, procesados, candado)
+    return respuesta
+
+
 def crear_carrito(cliente_id):
     num_ref = siguiente_num_ref()
-    carritos[num_ref] = {
-        "total": 0,
-        "estado": "abierto",
-        "cliente_id": cliente_id,
-        "productos": {},  # código -> cantidad
-    }
+    with candado:
+        carritos[num_ref] = {
+            "total": 0,
+            "estado": "abierto",
+            "cliente_id": cliente_id,
+            "productos": {},  # código -> cantidad
+        }
     return num_ref
 
 
@@ -83,7 +93,8 @@ def revisar_enlace(num_ref):
     enlace_id = carrito.get("enlace_id")
     if not enlace_id:
         return
-    carrito["ultima_consulta"] = time.time()
+    with candado:
+        carrito["ultima_consulta"] = time.time()
     enlace = consultar_enlace(enlace_id)  # puede lanzar ErrorPey
     status = enlace.get("status")
     print(f"enlace del carrito {num_ref}: {status}, monto {enlace.get('amount')}")
@@ -178,7 +189,9 @@ def carrito_cambiar(num_ref, accion):
         return {"error": "Este carrito ya no se puede editar"}, 409
     codigo = normalizar((request.get_json(silent=True) or {}).get("codigo", ""))
     # El precio sale del catálogo del servidor, nunca del celular
-    if not cambiar_cantidad(carrito, codigo, 1 if accion == "agregar" else -1):
+    with candado:
+        cambiado = cambiar_cantidad(carrito, codigo, 1 if accion == "agregar" else -1)
+    if not cambiado:
         return {"error": "Producto no registrado"}, 404
     return {**datos_publicos(num_ref), "agregado": CATALOGO[codigo]["nombre"]}
 
@@ -202,9 +215,9 @@ def carrito_pagar(num_ref):
             # Un solo enlace por carrito: se actualiza el monto del mismo
             actualizar_enlace(carrito["enlace_id"], carrito["total"])
         else:
-            carrito["enlace_id"], carrito["enlace_url"] = crear_enlace(
-                num_ref, carrito["total"], BASE_URL
-            )
+            enlace_id, enlace_url = crear_enlace(num_ref, carrito["total"], BASE_URL)
+            with candado:
+                carrito["enlace_id"], carrito["enlace_url"] = enlace_id, enlace_url
     except ErrorPey as e:
         print("No se pudo preparar el enlace:", e)
         with candado:
@@ -214,7 +227,8 @@ def carrito_pagar(num_ref):
             intentar_revisar(num_ref)
         return {"error": "No se pudo iniciar el pago. Intenta otra vez."}, 502
 
-    carrito["cobrado"] = dict(carrito["productos"])
+    with candado:
+        carrito["cobrado"] = dict(carrito["productos"])
     return {**datos_publicos(num_ref), "url_pago": carrito["enlace_url"]}
 
 
@@ -244,12 +258,13 @@ def carrito_pagar_qr(num_ref):
                     carrito["estado"] = "abierto"
             return {"error": "No se pudo crear el QR. Intenta otra vez."}, 502
         print(f"QR del carrito {num_ref}: id {qr_id}")
-        carrito["qr"] = {
-            "id": qr_id,
-            "texto": texto,
-            "total": carrito["total"],
-            "vence": time.time() + QR_DURACION,
-        }
+        with candado:
+            carrito["qr"] = {
+                "id": qr_id,
+                "texto": texto,
+                "total": carrito["total"],
+                "vence": time.time() + QR_DURACION,
+            }
     return datos_publicos(num_ref)
 
 
@@ -596,7 +611,8 @@ def marcar(num_ref):
         return "Resultado inválido", 400
 
     registrar_resultado(carrito["cliente_id"], num_ref, resultado)
-    carrito["resultado_guardia"] = resultado
+    with candado:
+        carrito["resultado_guardia"] = resultado
     return redirect(url_for("guardia", num_ref=num_ref))
 
 

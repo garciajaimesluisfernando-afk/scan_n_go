@@ -3,8 +3,13 @@
 Uso:  python probar_flujo_salida.py     (no necesita Flask corriendo)
 """
 import json
+import os
+import tempfile
 import threading
 from datetime import datetime, timezone
+
+# Carritos en una carpeta temporal, para no tocar carritos.json
+os.environ["CARRITOS_ARCHIVO"] = os.path.join(tempfile.mkdtemp(), "carritos.json")
 
 import app as servidor
 

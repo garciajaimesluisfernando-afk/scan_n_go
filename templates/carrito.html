@@ -32,6 +32,9 @@
     <p class="total">Pago confirmado</p>
     <p>Muestra este QR al guardia en la salida.</p>
     <img src="{{ url_for('qr_salida', num_ref=num_ref) }}" alt="QR de salida" style="width:100%">
+  {% elif carrito.estado == "anulado" %}
+    <p class="total">Compra anulada</p>
+    <p>Pasa con el encargado. Si todavía quieres los productos, crea un carrito nuevo.</p>
   {% else %}
     <p class="total">Pasa con el guardia</p>
     <p>Hay que revisar el pago de este carrito.</p>
@@ -132,8 +135,8 @@
       pintar(datos);
     }
     actualizar();
-    // Mientras se espera el pago, se pregunta cada 3 segundos
-    if (estado === "esperando_pago" || estado === "confirmando_pago") setInterval(actualizar, 3000);
+    // Mientras se espera el pago o al guardia, se pregunta cada 3 segundos
+    if (["esperando_pago", "confirmando_pago", "en_revision"].includes(estado)) setInterval(actualizar, 3000);
     // Al volver con "atrás" desde pey, se recarga para ver el estado real
     window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 

@@ -103,6 +103,9 @@ def revisar_enlace(num_ref):
         print(f"  cobrado {pago.get('amount')} desglose {pago.get('amountBreakdown')}")
 
     with candado:
+        # Lo que ya resolvió el guardia no lo cambia una consulta del enlace
+        if carrito.get("verificado_por_guardia"):
+            return
         estado = carrito["estado"]
         # Ya se pagó por otro camino y además llega el pago del enlace
         if estado == "pagado" and carrito.get("pagado_con") != "enlace" and status == "paid":
@@ -316,6 +319,12 @@ def aviso_qr(datos):
         # Dentro del candado: dos avisos iguales no pasan a la vez
         if transaccion in procesados:
             return "duplicado", 200
+        # Se anota siempre: un reintento no debe deshacer lo que resolvió el guardia
+        procesados[transaccion] = True
+
+        if carrito["estado"] == "anulado":
+            carrito["pago_tras_anular"] = True
+            return "carrito anulado", 200
 
         # Un pago nuevo para un carrito que ya no espera pago se revisa
         if carrito["estado"] != "esperando_pago":
@@ -332,7 +341,6 @@ def aviso_qr(datos):
             return "productos distintos", 200
 
         marcar_pagado(carrito, "qr")
-        procesados[transaccion] = True
     return "ok", 200
 
 
@@ -463,7 +471,12 @@ SEMAFORO = {
     "en_revision": {
         "color": "#d83a3a",
         "titulo": "REVISAR",
-        "mensaje": "Hay una diferencia en el pago. Revisar el carrito.",
+        "mensaje": "Problema con el pago. Confirma en pey o en el banco si llegó el dinero.",
+    },
+    "anulado": {
+        "color": "#d83a3a",
+        "titulo": "ANULADO",
+        "mensaje": "Compra anulada. Si llegó dinero, hay que devolverlo.",
     },
 }
 
@@ -530,6 +543,20 @@ def html_botones(num_ref):
   </form>"""
 
 
+def html_botones_pago(num_ref, ya_salio):
+    # Salidas de un carrito en revisión; se pide confirmar por si es un toque sin querer
+    destino = url_for("resolver", num_ref=num_ref)
+    anular = "" if ya_salio else """
+    <button type="submit" name="accion" value="anular"
+      onclick="return confirm('¿Anular la compra? No se puede deshacer.')">Anular compra</button>"""
+    nota = "<p>El cliente ya salió con este carrito.</p>" if ya_salio else ""
+    return f"""{nota}
+  <form method="post" action="{destino}">
+    <button type="submit" name="accion" value="verificado"
+      onclick="return confirm('¿Ya comprobaste que llegó el dinero completo?')">Pago verificado</button>{anular}
+  </form>"""
+
+
 @app.route("/guardia/<num_ref>")
 @solo_guardia
 def guardia(num_ref):
@@ -550,7 +577,11 @@ def guardia(num_ref):
     datos = dict(SEMAFORO.get(estado, SEMAFORO["en_revision"]))  # copia, para no alterar el original
 
     extra = ""
-    if estado in ("pagado", "en_revision"):
+    if estado == "en_revision":
+        extra = html_botones_pago(num_ref, bool(carrito.get("qr_usado_en")))
+    elif estado == "anulado" and carrito.get("pago_tras_anular"):
+        datos["mensaje"] = "Llegó un pago después de anular. Hay que devolverlo."
+    elif estado == "pagado":
         ya_marcado = carrito.get("resultado_guardia")
         if ya_marcado == "hubo_problema":
             # El problema marcado por el guardia manda sobre el estado del pago
@@ -559,8 +590,6 @@ def guardia(num_ref):
             datos["mensaje"] = "El guardia registró un problema en este carrito."
         elif ya_marcado:
             extra = f'<p class="ref">Ya marcado: {TEXTO_RESULTADO[ya_marcado]}</p>'
-        elif estado == "en_revision":
-            extra = html_botones(num_ref)
         elif carrito.get("revisar", True):
             # Pagado, pero a esta compra le toca revisión
             datos["color"] = "#1f6fd1"
@@ -594,12 +623,12 @@ def marcar(num_ref):
     if carrito is None:
         return "Carrito no encontrado", 404
 
-    # Solo se puede marcar un carrito pagado o en revisión
-    if carrito.get("estado") not in ("pagado", "en_revision"):
+    # La revisión de productos es solo para carritos pagados
+    if carrito.get("estado") != "pagado":
         return "Este carrito todavía no se puede marcar", 403
 
     # Un carrito pagado que no salió a revisión no se marca
-    if carrito["estado"] == "pagado" and not carrito.get("revisar", True):
+    if not carrito.get("revisar", True):
         return "A este carrito no le toca revisión", 403
 
     # Si ya se marcó, no se vuelve a marcar (evita doble clic o reenvío)
@@ -613,6 +642,34 @@ def marcar(num_ref):
     registrar_resultado(carrito["cliente_id"], num_ref, resultado)
     with candado:
         carrito["resultado_guardia"] = resultado
+    return redirect(url_for("guardia", num_ref=num_ref))
+
+
+@app.route("/guardia/<num_ref>/resolver", methods=["POST"])
+@solo_guardia
+def resolver(num_ref):
+    """El guardia decide qué pasa con un carrito en revisión. No toca el score."""
+    carrito = carritos.get(num_ref)
+    if carrito is None:
+        return "Carrito no encontrado", 404
+    accion = request.form.get("accion")
+    if accion not in ("verificado", "anular"):
+        return "Acción inválida", 400
+
+    with candado:
+        # Si ya se resolvió (doble toque o reenvío), solo se muestra cómo quedó
+        if carrito["estado"] == "en_revision":
+            if accion == "verificado":
+                carrito["verificado_por_guardia"] = True
+                if carrito.get("token_salida"):
+                    # Ya había estado pagado: conserva su QR (usado o no)
+                    carrito["estado"] = "pagado"
+                else:
+                    marcar_pagado(carrito, "verificado")
+            elif carrito.get("qr_usado_en"):
+                return "El cliente ya salió: no se puede anular", 409
+            else:
+                carrito["estado"] = "anulado"
     return redirect(url_for("guardia", num_ref=num_ref))
 
 

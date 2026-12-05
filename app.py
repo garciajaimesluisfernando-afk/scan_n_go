@@ -81,7 +81,19 @@ def datos_publicos(num_ref):
         "estado": carrito["estado"],
         "total": carrito["total"],
         "productos": lineas(carrito),
+        "qr_vencido": qr_vencido(carrito),
     }
+
+
+def qr_vencido(carrito):
+    """True si el cliente sigue esperando pagar y su QR de caja ya venció."""
+    qr = carrito.get("qr")
+    return bool(
+        carrito["estado"] == "esperando_pago"
+        and carrito.get("metodo") == "qr"
+        and qr
+        and time.time() >= qr["vence"]
+    )
 
 
 def marcar_pagado(carrito, metodo):
@@ -176,7 +188,8 @@ def ver_carrito(num_ref):
     if not es_mio(num_ref):
         return redirect(url_for("inicio"))
     return render_template(
-        "carrito.html", num_ref=num_ref, carrito=carritos[num_ref], practica=MODO_PRACTICA
+        "carrito.html", num_ref=num_ref, carrito=carritos[num_ref], practica=MODO_PRACTICA,
+        vencido=qr_vencido(carritos[num_ref]),
     )
 
 
@@ -279,6 +292,36 @@ def carrito_pagar_qr(num_ref):
                 "total": carrito["total"],
                 "vence": time.time() + QR_DURACION,
             }
+    return datos_publicos(num_ref)
+
+
+@app.route("/carrito/<num_ref>/qr-nuevo", methods=["POST"])
+def carrito_qr_nuevo(num_ref):
+    """Reemplaza un QR de caja vencido, con los mismos productos y total."""
+    if not es_mio(num_ref):
+        return {"error": "Carrito no encontrado"}, 404
+    carrito = carritos[num_ref]
+    with candado:
+        if not qr_vencido(carrito):
+            return {"error": "Todavía no se puede generar otro QR"}, 409
+        anterior = carrito["qr"]
+        # Mientras se crea, se aparta el vencido: un doble toque ya no pasa
+        carrito["qr"] = None
+    try:
+        qr_id, texto = crear_qr(num_ref, carrito["total"], QR_DURACION)
+    except ErrorPey as e:
+        print("No se pudo crear el QR:", e)
+        with candado:
+            carrito["qr"] = anterior
+        return {"error": "No se pudo crear el QR. Intenta otra vez."}, 502
+    print(f"QR nuevo del carrito {num_ref}: id {qr_id}")
+    with candado:
+        carrito["qr"] = {
+            "id": qr_id,
+            "texto": texto,
+            "total": carrito["total"],
+            "vence": time.time() + QR_DURACION,
+        }
     return datos_publicos(num_ref)
 
 

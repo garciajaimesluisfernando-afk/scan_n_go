@@ -11,9 +11,17 @@
       <input id="codigo" inputmode="numeric" placeholder="O escribe el código y presiona Enter">
     </form>
   {% elif carrito.estado == "esperando_pago" and carrito.metodo == "qr" %}
-    <p class="total">Paga en la pantalla de cobro</p>
-    <p>Di tu número de carrito: <strong>{{ num_ref }}</strong>. El QR vence en 10 minutos.</p>
-    <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
+    {% if vencido %}
+      <p class="total">Tu QR venció</p>
+      <p>Si todavía no pagas, genera uno nuevo. Tus productos siguen guardados.</p>
+      <p>Si ya pagaste, <strong>no pagues otra vez</strong>: espera o avisa al encargado.</p>
+      <button class="grande" id="qr-nuevo">Generar nuevo QR</button>
+      <p id="aviso"></p>
+    {% else %}
+      <p class="total">Paga en la pantalla de cobro</p>
+      <p>Di tu número de carrito: <strong>{{ num_ref }}</strong>. El QR vence en 10 minutos.</p>
+      <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
+    {% endif %}
     <p><a href="{{ url_for('pago_cancelado', num_ref=num_ref) }}">Todavía no pago: cambiar productos</a></p>
   {% elif carrito.estado == "esperando_pago" %}
     <p class="total">Completa tu pago</p>
@@ -58,6 +66,7 @@
   <script>
     const base = "/carrito/{{ num_ref }}";
     const estado = {{ carrito.estado|tojson }};
+    const vencido = {{ vencido|tojson }};
     const aviso = document.getElementById("aviso");
 
     const FALLO = "Producto no escaneado. Vuelve a intentar o escribe el número.";
@@ -122,7 +131,7 @@
           return;
         }
         if (ruta === "/pagar") { location.href = datos.url_pago; return; }
-        if (ruta === "/pagar-qr" || ruta === "/pago-practica") { location.reload(); return; }
+        if (["/pagar-qr", "/pago-practica", "/qr-nuevo"].includes(ruta)) { location.reload(); return; }
         pintar(datos);
         if (ruta === "/agregar") avisar("Agregado: " + datos.agregado, "bien");
         else avisar("");
@@ -135,9 +144,16 @@
       const r = await fetch(base + "/datos");
       if (!r.ok) return;
       const datos = await r.json();
-      if (datos.estado !== estado) { location.reload(); return; }
+      if (datos.estado !== estado || datos.qr_vencido !== vencido) { location.reload(); return; }
       pintar(datos);
     }
+    const nuevoQr = document.getElementById("qr-nuevo");
+    if (nuevoQr) nuevoQr.onclick = (e) => {
+      e.target.disabled = true;  // evita el doble toque
+      avisar("Creando el QR…");
+      enviar("/qr-nuevo").then(() => { e.target.disabled = false; });
+    };
+
     actualizar();
     // Mientras se espera el pago o al guardia, se pregunta cada 3 segundos
     if (["esperando_pago", "confirmando_pago", "en_revision"].includes(estado)) setInterval(actualizar, 3000);

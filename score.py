@@ -6,7 +6,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-ARCHIVO = Path(__file__).with_name("scores.json")
+ARCHIVO = Path(os.getenv("DATOS_DIR") or Path(__file__).parent) / "scores.json"
 
 SCORE_INICIAL = 10
 SCORE_MAX = 10

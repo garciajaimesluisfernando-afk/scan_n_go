@@ -5,9 +5,9 @@ import threading
 from pathlib import Path
 
 # Las pruebas usan CARRITOS_ARCHIVO para no tocar tus carritos de verdad
-ARCHIVO = Path(
-    os.getenv("CARRITOS_ARCHIVO") or Path(__file__).with_name("carritos.json")
-)
+# En el servidor, DATOS_DIR apunta al disco que no se borra
+DATOS = Path(os.getenv("DATOS_DIR") or Path(__file__).parent)
+ARCHIVO = Path(os.getenv("CARRITOS_ARCHIVO") or DATOS / "carritos.json")
 
 _candado = threading.Lock()  # una sola escritura a la vez
 _ultimo = None  # lo último que se escribió, para no repetir escrituras

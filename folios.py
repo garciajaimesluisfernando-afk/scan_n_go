@@ -4,7 +4,7 @@ import os
 import threading
 from pathlib import Path
 
-ARCHIVO = Path(__file__).with_name("contador.json")
+ARCHIVO = Path(os.getenv("DATOS_DIR") or Path(__file__).parent) / "contador.json"
 INICIO = 2000  # el primer carrito será 2001
 MAXIMO = 9_999_999
 

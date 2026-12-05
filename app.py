@@ -33,6 +33,8 @@ carritos, procesados = almacen.cargar()
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000").rstrip("/")
 # Freno de seguridad mientras se prueba con dinero real
 MONTO_MAXIMO = float(os.getenv("MONTO_MAXIMO", "1.00"))
+# Solo para pruebas sin dinero: agrega el botón "Pago de práctica"
+MODO_PRACTICA = os.getenv("MODO_PRACTICA") == "1"
 ESPERA_MAXIMA = 15 * 60  # segundos en "processing" antes de mandar a revisión
 CADA_CUANTO = 5  # segundos mínimos entre consultas a pey desde la pantalla
 EN_ESPERA = ("esperando_pago", "confirmando_pago")
@@ -57,6 +59,13 @@ def crear_carrito(cliente_id):
             "productos": {},  # código -> cantidad
         }
     return num_ref
+
+
+def mi_cliente():
+    """Identificador al azar de este navegador, para que cada quien tenga su score."""
+    if "cliente_id" not in session:
+        session["cliente_id"] = "cliente_" + secrets.token_hex(8)
+    return session["cliente_id"]
 
 
 def es_mio(num_ref):
@@ -156,7 +165,7 @@ def inicio():
 
 @app.route("/carrito/nuevo", methods=["POST"])
 def carrito_nuevo():
-    num_ref = crear_carrito("cliente_demo")
+    num_ref = crear_carrito(mi_cliente())
     session["mis_carritos"] = session.get("mis_carritos", [])[-9:] + [num_ref]
     session.permanent = True
     return datos_publicos(num_ref), 201
@@ -166,7 +175,9 @@ def carrito_nuevo():
 def ver_carrito(num_ref):
     if not es_mio(num_ref):
         return redirect(url_for("inicio"))
-    return render_template("carrito.html", num_ref=num_ref, carrito=carritos[num_ref])
+    return render_template(
+        "carrito.html", num_ref=num_ref, carrito=carritos[num_ref], practica=MODO_PRACTICA
+    )
 
 
 @app.route("/carrito/<num_ref>/datos")
@@ -268,6 +279,20 @@ def carrito_pagar_qr(num_ref):
                 "total": carrito["total"],
                 "vence": time.time() + QR_DURACION,
             }
+    return datos_publicos(num_ref)
+
+
+@app.route("/carrito/<num_ref>/pago-practica", methods=["POST"])
+def carrito_pago_practica(num_ref):
+    """Marca el carrito como pagado SIN dinero. Solo existe con MODO_PRACTICA=1."""
+    if not MODO_PRACTICA or not es_mio(num_ref):
+        return {"error": "No disponible"}, 404
+    carrito = carritos[num_ref]
+    with candado:
+        if carrito["estado"] != "abierto" or not carrito["productos"]:
+            return {"error": "Este carrito no se puede pagar"}, 409
+        carrito["metodo"] = "practica"
+        marcar_pagado(carrito, "practica")
     return datos_publicos(num_ref)
 
 
@@ -604,6 +629,10 @@ def guardia(num_ref):
             f"<p>{p['cantidad']} x {escape(p['nombre'])}</p>" for p in lineas(carrito)
         )
         extra = filas + extra
+
+    if carrito.get("pagado_con") == "practica":
+        # El guardia siempre sabe que aquí no hubo dinero
+        datos["mensaje"] += " (Pago de práctica, sin dinero)"
 
     html = PAGINA_GUARDIA.format(
         color=datos["color"],

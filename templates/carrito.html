@@ -31,6 +31,7 @@
   {% elif carrito.estado == "pagado" %}
     <p class="total">Pago confirmado</p>
     <p>Muestra este QR al guardia en la salida.</p>
+    {% if carrito.pagado_con == "practica" %}<p><strong>Pago de práctica: no se cobró dinero.</strong></p>{% endif %}
     <img src="{{ url_for('qr_salida', num_ref=num_ref) }}" alt="QR de salida" style="width:100%">
   {% elif carrito.estado == "anulado" %}
     <p class="total">Compra anulada</p>
@@ -48,6 +49,9 @@
   {% if carrito.estado == "abierto" %}
     <button class="grande" id="pagar" disabled>Pagar en este celular</button>
     <button class="grande" id="pagar-qr" disabled>Pagar con QR en caja</button>
+    {% if practica %}
+      <button class="grande" id="pagar-practica" disabled>Pago de práctica (sin dinero)</button>
+    {% endif %}
   {% endif %}
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -93,7 +97,7 @@
         lista.appendChild(li);
       }
       document.getElementById("total").textContent = datos.total.toFixed(2);
-      for (const id of ["pagar", "pagar-qr"]) {
+      for (const id of ["pagar", "pagar-qr", "pagar-practica"]) {
         const b = document.getElementById(id);
         if (b) b.disabled = datos.productos.length === 0;
       }
@@ -118,7 +122,7 @@
           return;
         }
         if (ruta === "/pagar") { location.href = datos.url_pago; return; }
-        if (ruta === "/pagar-qr") { location.reload(); return; }
+        if (ruta === "/pagar-qr" || ruta === "/pago-practica") { location.reload(); return; }
         pintar(datos);
         if (ruta === "/agregar") avisar("Agregado: " + datos.agregado, "bien");
         else avisar("");
@@ -151,6 +155,12 @@
         e.target.disabled = true;
         avisar("Creando el QR…");
         enviar("/pagar-qr");
+      };
+
+      const practica = document.getElementById("pagar-practica");
+      if (practica) practica.onclick = (e) => {
+        e.target.disabled = true;
+        enviar("/pago-practica");
       };
 
       document.getElementById("manual").onsubmit = (e) => {

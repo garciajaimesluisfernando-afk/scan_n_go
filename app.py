@@ -2,7 +2,7 @@ import base64
 import hmac
 import threading
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from flask import session
 import io
@@ -99,6 +99,7 @@ def qr_vencido(carrito):
 def marcar_pagado(carrito, metodo):
     carrito["estado"] = "pagado"
     carrito["pagado_con"] = metodo
+    carrito["pagado_en"] = time.time()
     # Se decide una sola vez; el guardia no ve el score
     carrito["revisar"] = decidir_revision(carrito["cliente_id"])
     # Código secreto del QR de salida: no se puede adivinar ni armar a mano
@@ -190,6 +191,37 @@ def ver_carrito(num_ref):
     return render_template(
         "carrito.html", num_ref=num_ref, carrito=carritos[num_ref], practica=MODO_PRACTICA,
         vencido=qr_vencido(carritos[num_ref]),
+    )
+
+
+METODOS = {
+    "qr": "CoDi (QR en caja)",
+    "enlace": "CoDi (enlace de pago)",
+    "practica": "Pago de práctica (sin dinero)",
+    "verificado": "Verificado por la tienda",
+}
+CDMX = timezone(timedelta(hours=-6))  # la Ciudad de México ya no cambia de horario
+
+
+@app.route("/ticket/<num_ref>")
+def ticket(num_ref):
+    """Ticket digital. Solo el dueño del carrito, y solo si ya se pagó."""
+    if not es_mio(num_ref):
+        return redirect(url_for("inicio"))
+    carrito = carritos[num_ref]
+    if carrito["estado"] != "pagado":
+        return redirect(url_for("ver_carrito", num_ref=num_ref))
+    cuando = carrito.get("pagado_en")
+    fecha = (
+        datetime.fromtimestamp(cuando, CDMX).strftime("%d/%m/%Y %H:%M") if cuando else "-"
+    )
+    return render_template(
+        "ticket.html",
+        num_ref=num_ref,
+        carrito=carrito,
+        lineas=lineas(carrito),
+        fecha=fecha,
+        metodo=METODOS.get(carrito.get("pagado_con"), "Pagado"),
     )
 
 

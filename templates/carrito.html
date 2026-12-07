@@ -7,8 +7,9 @@
     <div id="lector"></div>
     <button class="grande" id="camara">Escanear producto</button>
     <p id="aviso"></p>
-    <form id="manual">
-      <input id="codigo" inputmode="numeric" placeholder="O escribe el código y presiona Enter">
+    <form id="manual" style="display:flex;gap:8px">
+      <input id="codigo" inputmode="numeric" placeholder="O escribe el código de barras" style="flex:1;min-width:0">
+      <button type="submit">Agregar</button>
     </form>
   {% elif carrito.estado == "esperando_pago" and carrito.metodo == "qr" %}
     {% if vencido %}
@@ -26,6 +27,7 @@
   {% elif carrito.estado == "esperando_pago" %}
     <p class="total">Completa tu pago</p>
     <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
+    <p><strong>Si no te llega la notificación, abre la app de tu banco.</strong> Puede tardar unos minutos.</p>
     {% if carrito.enlace_url %}
       <p><a href="{{ carrito.enlace_url }}">Abrir la página de pago</a></p>
       <p><a href="{{ url_for('pago_cancelado', num_ref=num_ref) }}">Todavía no pago: cambiar productos</a></p>
@@ -36,11 +38,13 @@
   {% elif carrito.estado == "pagado" and carrito.get("qr_usado_en") %}
     <p class="total">Salida registrada</p>
     <p>Tu QR ya se usó. Gracias por tu compra.</p>
+    <p><a href="{{ url_for('ticket', num_ref=num_ref) }}">Ver mi ticket</a></p>
   {% elif carrito.estado == "pagado" %}
     <p class="total">Pago confirmado</p>
     <p>Muestra este QR al guardia en la salida.</p>
     {% if carrito.pagado_con == "practica" %}<p><strong>Pago de práctica: no se cobró dinero.</strong></p>{% endif %}
     <img src="{{ url_for('qr_salida', num_ref=num_ref) }}" alt="QR de salida" style="width:100%">
+    <p><a href="{{ url_for('ticket', num_ref=num_ref) }}">Ver mi ticket</a></p>
   {% elif carrito.estado == "anulado" %}
     <p class="total">Compra anulada</p>
     <p>Pasa con el encargado. Si todavía quieres los productos, crea un carrito nuevo.</p>

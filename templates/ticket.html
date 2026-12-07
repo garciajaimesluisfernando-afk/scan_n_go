@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <a class="inicio" href="{{ url_for('ver_carrito', num_ref=num_ref) }}">&larr; Volver</a>
+  <h1>Ticket</h1>
+  <div class="ticket">
+    <p><strong>Luz Verde · Tienda de demostración</strong></p>
+    <p>Carrito {{ num_ref }}<br>{{ fecha }}<br>{{ metodo }}</p>
+    <ul>
+      {% for p in lineas %}
+        <li>
+          <span>{{ p.cantidad }} x {{ p.nombre }}</span>
+          <span>${{ "%.2f"|format(p.precio * p.cantidad) }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="total suma">Total <strong>${{ "%.2f"|format(carrito.total) }}</strong></p>
+  </div>
+  <p>Este ticket es un comprobante de compra. <strong>No es una factura fiscal (CFDI).</strong></p>
+  <button class="grande" onclick="window.print()">Guardar o imprimir</button>
+{% endblock %}

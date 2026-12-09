@@ -212,3 +212,10 @@ Prueba real del enlace desde la app: se llegó a la página de pey, pero no se c
 Observado: comisión de unos 2 pesos al pagar con el enlace.
 Observado: la página pide el número de celular y la notificación llega desde el banco. En una prueba del 29 nov tardó varios minutos (causa sin identificar).
 Decisión de siguiente paso: conectar el QR de cobro como segunda opción.
+
+Avance al 8 dic
+
+Hecho: carpeta de datos configurable (DATOS_DIR), score por celular, pago de práctica (MODO_PRACTICA=1), botón Generar nuevo QR para el QR de caja vencido, botón Agregar para escribir el código en iPhone, aviso "Si no te llega la notificación, abre la app de tu banco", ticket digital (sin factura fiscal), archivos de Render (render.yaml) y README.
+Pendiente, en orden: 10 productos con nombre, código y precio (el cómic debe ser 7509997025643 si el producto lo confirma); despliegue en Render y cambio del webhook de pey a esa dirección; pago real con QR grabado; prueba del QR vencido y del escaneo del guardia con otro celular; pruebas con 3 o 4 clientes y la tienda; instrucciones de prueba, guion y video; postulación y entrega.
+Si sobra tiempo: dividir la cuenta, panel del dueño; facturación como siguiente paso.
+Por confirmar en las reglas: hora exacta de entrega y si cambió la fecha de postulación (antes 10 dic). El portal pey.build muestra el evento del 14 nov al 15 dic.

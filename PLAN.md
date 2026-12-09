@@ -175,7 +175,7 @@ Modo de pruebas (sandbox): según la especificación revisada (20 nov) solo hay 
 Campos y comportamiento de POST /codi/pn (notificación push por número).
 Cómo ligar el carrito en los avisos CoDi más allá de numRef (el metadata que llega es del banco, no el nuestro).
 Que codiQrId coincida con el id devuelto al crear el QR.
-Criterios de evaluación del hackatón y fecha exacta de entrega (la parte remota se entrega el 12 dic 2026).
+Criterios de evaluación del hackatón y fecha exacta de entrega (la parte remota se entrega el 15 dic 2026 a las 23:59, hora CDMX).
 Cómo se identifica al cliente en el demo.
 Prueba real del enlace desde la app (pago sin completar, ver avance al 30 nov): cuándo llegan pending y processing, si redirige a successUrl y el desglose del cargo extra.
 Conectar el QR de cobro al botón de pago.
@@ -204,7 +204,7 @@ Avance al 27 nov
 
 Hecho: botón Pagar conectado al enlace de pago (crear, actualizar, consultar, aviso, éxito y cancelar), prueba sin dinero probar_flujo_enlace.py (TODO BIEN) y escáner del guardia. Probadas en celular las pantallas verde y azul con pago simulado.
 
-Sigue: prueba real del enlace, QR de cobro, panel del dueño (si hay tiempo), despliegue público, README, video demo y pitch. Entrega de la parte remota: 12 dic 2026.
+Sigue: prueba real del enlace, QR de cobro, panel del dueño (si hay tiempo), despliegue público, README, video demo y pitch. Entrega de la parte remota: 15 dic 2026, 23:59 hora CDMX.
 
 Avance al 30 nov
 
@@ -218,4 +218,8 @@ Avance al 8 dic
 Hecho: carpeta de datos configurable (DATOS_DIR), score por celular, pago de práctica (MODO_PRACTICA=1), botón Generar nuevo QR para el QR de caja vencido, botón Agregar para escribir el código en iPhone, aviso "Si no te llega la notificación, abre la app de tu banco", ticket digital (sin factura fiscal), archivos de Render (render.yaml) y README.
 Pendiente, en orden: 10 productos con nombre, código y precio (el cómic debe ser 7509997025643 si el producto lo confirma); despliegue en Render y cambio del webhook de pey a esa dirección; pago real con QR grabado; prueba del QR vencido y del escaneo del guardia con otro celular; pruebas con 3 o 4 clientes y la tienda; instrucciones de prueba, guion y video; postulación y entrega.
 Si sobra tiempo: dividir la cuenta, panel del dueño; facturación como siguiente paso.
-Por confirmar en las reglas: hora exacta de entrega y si cambió la fecha de postulación (antes 10 dic). El portal pey.build muestra el evento del 14 nov al 15 dic.
+Confirmado en las reglas oficiales: entrega y postulación cierran el 15 dic 2026 a las 23:59 hora CDMX (marca de tiempo de pey.build), sin entregas tardías. Resultados el 19 dic.
+
+Avance al 9 dic
+
+Hecho: catálogo con 11 productos (cómic 7509997025643 confirmado, creatina, Glade, chicles, paracetamol, Brubiol, vela, Labello, cebolla en polvo, servilletas y agua tónica), con dígitos verificadores revisados. Fecha de entrega corregida a 15 dic 23:59.

@@ -1,7 +1,13 @@
 {
-  "7509997025649": {"nombre": "Cómic", "precio": 0.02},
-  "7506495016180": {"nombre": "Pan", "precio": 0.01},
+  "7509997025643": {"nombre": "Cómic", "precio": 0.02},
   "7503031890952": {"nombre": "Creatina", "precio": 0.05},
-  "789742895050": {"nombre": "Nutella", "precio": 0.03},
-  "0606110023924": {"nombre": "Agua", "precio": 0.01}
+  "7503036165383": {"nombre": "Glade", "precio": 0.01},
+  "7622210571328": {"nombre": "Chicles", "precio": 0.01},
+  "7501361682094": {"nombre": "Paracetamol", "precio": 0.01},
+  "7502208895059": {"nombre": "Brubiol", "precio": 0.02},
+  "0667559082804": {"nombre": "Vela", "precio": 0.01},
+  "7501006870725": {"nombre": "Labello", "precio": 0.01},
+  "7506495008840": {"nombre": "Cebolla en polvo", "precio": 0.02},
+  "7506425650194": {"nombre": "Servilletas", "precio": 0.01},
+  "7501073825208": {"nombre": "Agua tónica", "precio": 0.02}
 }

@@ -1,0 +1,34 @@
+# Despliegue de Luz Verde en Render (Blueprint).
+# Los secretos con sync: false se piden al crear el servicio; nunca se escriben aquí.
+services:
+  - type: web
+    name: luz-verde
+    runtime: python
+    plan: starter
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    # UN solo proceso: los carritos viven en memoria y se guardan en el disco.
+    # Con varios procesos cada uno tendría carritos distintos.
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /
+    disk:
+      name: datos
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATOS_DIR
+        value: /var/data
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MONTO_MAXIMO
+        value: "1.00"
+      - key: MODO_PRACTICA
+        value: "1"
+      - key: BASE_URL
+        sync: false
+      - key: GUARDIA_TOKEN
+        sync: false
+      - key: PEY_API_KEY
+        sync: false
+      - key: PEY_WEBHOOK_SECRET
+        sync: false

@@ -12,7 +12,7 @@ os.environ["MODO_PRACTICA"] = "1"
 
 import app as servidor
 
-PAN = "7506495016180"
+CHICLES = "7622210571328"
 fallas = []
 
 
@@ -26,8 +26,8 @@ def revisar(nombre, obtenido, esperado):
 ana = servidor.app.test_client()
 beto = servidor.app.test_client()
 num = ana.post("/carrito/nuevo").get_json()["num_ref"]
-ana.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
-ana.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+ana.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
+ana.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
 
 r = ana.get(f"/ticket/{num}")
 revisar("sin pagar no hay ticket", (r.status_code, r.headers["Location"].endswith(f"/carrito/{num}")), (302, True))
@@ -36,7 +36,7 @@ ana.post(f"/carrito/{num}/pago-practica")
 r = ana.get(f"/ticket/{num}")
 html = r.get_data(as_text=True)
 revisar("pagado: hay ticket", r.status_code, 200)
-revisar("trae producto, total y número", ("2 x Pan" in html, "$0.02" in html, num in html), (True, True, True))
+revisar("trae producto, total y número", ("2 x Chicles" in html, "$0.02" in html, num in html), (True, True, True))
 revisar("dice que no es factura", "No es una factura fiscal" in html, True)
 revisar("dice que fue de práctica", "sin dinero" in html, True)
 revisar("la pantalla del carrito enlaza al ticket", f"/ticket/{num}" in ana.get(f"/carrito/{num}").get_data(as_text=True), True)

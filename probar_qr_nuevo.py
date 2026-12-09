@@ -24,7 +24,7 @@ def pey_caido(num_ref, monto, duracion):
 
 
 servidor.crear_qr = qr_falso
-PAN = "7506495016180"
+CHICLES = "7622210571328"
 fallas = []
 
 
@@ -37,7 +37,7 @@ def revisar(nombre, obtenido, esperado):
 
 cliente = servidor.app.test_client()
 num = cliente.post("/carrito/nuevo").get_json()["num_ref"]
-cliente.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+cliente.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
 cliente.post(f"/carrito/{num}/pagar-qr")
 carrito = servidor.carritos[num]
 pantalla = lambda: cliente.get(f"/carrito/{num}").get_data(as_text=True)

@@ -17,7 +17,7 @@ import almacen
 import app as servidor
 
 fallas = []
-PAN = "7506495016180"
+CHICLES = "7622210571328"
 
 
 def revisar(nombre, obtenido, esperado):
@@ -71,7 +71,7 @@ cliente = navegador()
 
 # 1. Carrito abierto
 num = cliente.post("/carrito/nuevo").get_json()["num_ref"]
-cliente.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+cliente.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
 revisar("se creó el archivo", ARCHIVO.exists(), True)
 reiniciar()
 cliente = navegador([num])  # el celular conserva su cookie

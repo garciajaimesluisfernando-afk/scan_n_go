@@ -47,7 +47,7 @@ def revisar(nombre, obtenido, esperado):
 
 def carrito_en_pago():
     num = cliente.post("/carrito/nuevo").get_json()["num_ref"]
-    cliente.post(f"/carrito/{num}/agregar", json={"codigo": "7506495016180"})
+    cliente.post(f"/carrito/{num}/agregar", json={"codigo": "7622210571328"})
     r = cliente.post(f"/carrito/{num}/pagar")
     assert r.status_code == 200, r.get_json()
     return num
@@ -114,14 +114,14 @@ cliente.get(f"/pago/exito/{n}")
 revisar("llegar a /pago/exito sin pagar", estado(n), "esperando_pago")
 cliente.get(f"/pago/cancelado/{n}")
 revisar("cancelar reabre el carrito", estado(n), "abierto")
-cliente.post(f"/carrito/{n}/agregar", json={"codigo": "7506495016180"})
+cliente.post(f"/carrito/{n}/agregar", json={"codigo": "7622210571328"})
 falso["status"] = "paid"  # pagó el monto viejo después de cambiar productos
 aviso(n)
 revisar("pagó monto viejo tras editar", estado(n), "en_revision")
 
 n = carrito_en_pago()
 cliente.get(f"/pago/cancelado/{n}")
-cliente.post(f"/carrito/{n}/agregar", json={"codigo": "7506495016180"})
+cliente.post(f"/carrito/{n}/agregar", json={"codigo": "7622210571328"})
 cliente.post(f"/carrito/{n}/pagar")
 revisar("volver a pagar actualiza el monto", falso["amount"], 0.02)
 falso["status"] = "paid"

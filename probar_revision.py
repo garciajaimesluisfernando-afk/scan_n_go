@@ -26,7 +26,7 @@ guardia = servidor.app.test_client()
 with guardia.session_transaction() as s:
     s["es_guardia"] = True
 fallas = []
-PAN = "7506495016180"
+CHICLES = "7622210571328"
 
 
 def revisar(nombre, obtenido, esperado):
@@ -54,7 +54,7 @@ def aviso(num, monto=0.01, transaccion="A"):
 
 def carrito(metodo="pagar-qr"):
     num = cliente.post("/carrito/nuevo").get_json()["num_ref"]
-    cliente.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+    cliente.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
     assert cliente.post(f"/carrito/{num}/{metodo}").status_code == 200
     return num
 

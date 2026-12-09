@@ -30,7 +30,7 @@ servidor.qrcode.make = espiar
 
 cliente = servidor.app.test_client()
 fallas = []
-PAN = "7506495016180"
+CHICLES = "7622210571328"
 
 
 def nuevo_guardia():
@@ -69,7 +69,7 @@ def aviso(num, monto=0.01, transaccion=None):
 def carrito_pagado():
     """Crea un carrito, lo paga con QR (simulado) y devuelve (número, código de salida)."""
     num = cliente.post("/carrito/nuevo").get_json()["num_ref"]
-    cliente.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+    cliente.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
     assert cliente.post(f"/carrito/{num}/pagar-qr").status_code == 200
     assert aviso(num) == "ok"
     return num, servidor.carritos[num]["token_salida"]

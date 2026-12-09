@@ -173,7 +173,23 @@ def intentar_revisar(num_ref):
 @app.route("/")
 def inicio():
     abiertos = [(n, carritos[n]) for n in session.get("mis_carritos", []) if n in carritos]
-    return render_template("inicio.html", abiertos=abiertos)
+    return render_template("inicio.html", abiertos=abiertos, practica=MODO_PRACTICA)
+
+
+def catalogo_demo():
+    """Productos de la demo, con el código a 13 dígitos para dibujar las barras."""
+    return [
+        {"codigo": c, "barras": c.zfill(13), "nombre": d["nombre"], "precio": d["precio"]}
+        for c, d in CATALOGO.items()
+    ]
+
+
+@app.route("/catalogo")
+def catalogo():
+    """Códigos de barras para probar el escáner sin productos físicos. Solo en la demo."""
+    if not MODO_PRACTICA:
+        return redirect(url_for("inicio"))
+    return render_template("catalogo.html", productos=catalogo_demo())
 
 
 @app.route("/carrito/nuevo", methods=["POST"])
@@ -191,6 +207,7 @@ def ver_carrito(num_ref):
     return render_template(
         "carrito.html", num_ref=num_ref, carrito=carritos[num_ref], practica=MODO_PRACTICA,
         vencido=qr_vencido(carritos[num_ref]),
+        catalogo=catalogo_demo() if MODO_PRACTICA else [],
     )
 
 

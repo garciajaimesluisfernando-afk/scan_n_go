@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <style>
+    .barras { display: grid; gap: 14px; }
+    .barras article { background: white; border-radius: 14px; padding: 12px 16px; text-align: center; }
+    .barras h2 { margin: 4px 0 0; font-size: 1.15rem; }
+    .barras p { margin: 0; color: var(--gris); }
+    .barras svg { width: 100%; max-width: 320px; height: auto; }
+    @media print {
+      header, .no-imprimir { display: none; }
+      .barras article { break-inside: avoid; border: 1px solid #ccc; }
+    }
+  </style>
+  <a class="inicio no-imprimir" href="{{ url_for('inicio') }}">&larr; Inicio</a>
+  <h1>Productos de ejemplo</h1>
+  <p class="no-imprimir">Abre esta página en una pantalla y escanea las barras con la cámara desde el carrito de tu celular. Si prefieres no escanear, en el carrito hay un botón Agregar para cada producto.</p>
+
+  <div class="barras">
+    {% for p in productos %}
+      <article>
+        <h2>{{ p.nombre }}</h2>
+        <p>${{ "%.2f"|format(p.precio) }}</p>
+        <svg class="codigo" data-codigo="{{ p.barras }}" role="img" aria-label="Código de barras de {{ p.nombre }}"></svg>
+      </article>
+    {% endfor %}
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.12.3/JsBarcode.all.min.js"></script>
+  <script>
+    // Si la librería no carga, las barras no aparecen pero el resto de la página sirve
+    if (window.JsBarcode) {
+      document.querySelectorAll("svg.codigo").forEach((svg) => {
+        JsBarcode(svg, svg.dataset.codigo, { format: "EAN13", width: 3, height: 90, margin: 14, fontSize: 18 });
+      });
+    }
+  </script>
+{% endblock %}

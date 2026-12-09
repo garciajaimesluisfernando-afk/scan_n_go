@@ -12,7 +12,7 @@ os.environ["MODO_PRACTICA"] = "1"
 
 import app as servidor
 
-PAN = "7506495016180"
+CHICLES = "7622210571328"
 fallas = []
 
 
@@ -25,7 +25,7 @@ def revisar(nombre, obtenido, esperado):
 
 def carrito(celular):
     num = celular.post("/carrito/nuevo").get_json()["num_ref"]
-    celular.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+    celular.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
     return num
 
 

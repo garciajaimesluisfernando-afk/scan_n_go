@@ -3,6 +3,9 @@
   <h1 class="lema">Escanea, paga y sal sin fila</h1>
   <p>Arma tu carrito con la cámara y paga desde tu celular.</p>
   <button class="grande" id="nuevo">Crear carrito nuevo</button>
+  {% if practica %}
+    <p><a href="{{ url_for('catalogo') }}">Ver productos de ejemplo y sus códigos de barras</a></p>
+  {% endif %}
 
   {% if abiertos %}
     <h2>Mis carritos</h2>

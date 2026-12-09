@@ -28,7 +28,7 @@ caja = servidor.app.test_client()  # otro navegador: la pantalla de cobro
 with caja.session_transaction() as s:
     s["es_guardia"] = True
 fallas = []
-PAN, AGUA = "7506495016180", "0606110023924"
+CHICLES, GLADE = "7622210571328", "7503036165383"
 
 
 def revisar(nombre, obtenido, esperado):
@@ -40,7 +40,7 @@ def revisar(nombre, obtenido, esperado):
 
 def carrito_con_pan():
     num = cliente.post("/carrito/nuevo").get_json()["num_ref"]
-    cliente.post(f"/carrito/{num}/agregar", json={"codigo": PAN})
+    cliente.post(f"/carrito/{num}/agregar", json={"codigo": CHICLES})
     return num
 
 
@@ -88,7 +88,7 @@ n = carrito_en_pago()
 revisar("monto distinto", (aviso(n, 0.5), estado(n)), ("monto distinto", "en_revision"))
 
 n = carrito_en_pago()
-servidor.carritos[n]["productos"] = {AGUA.lstrip("0"): 1}
+servidor.carritos[n]["productos"] = {GLADE.lstrip("0"): 1}
 revisar("mismo total, otro producto", (aviso(n), estado(n)),
         ("productos distintos", "en_revision"))
 

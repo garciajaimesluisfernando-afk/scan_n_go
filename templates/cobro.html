@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block contenido %}
   <a class="inicio" href="{{ url_for('guardia_inicio') }}">&larr; Volver</a>
-  <h1>Cobro del carrito {{ num_ref }}</h1>
+  <h1>Autocobro · carrito {{ num_ref }}</h1>
 
   {% if carrito is none %}
     <p class="total">Carrito no encontrado</p>
   {% elif carrito.estado == "pagado" %}
     <p class="total" style="color:#17692f">Pago recibido</p>
-    <p>El cliente ya puede ver su QR de salida.</p>
+    <p>Listo. El QR de salida ya aparece en tu celular.</p>
   {% elif carrito.estado == "en_revision" %}
     <p class="total" style="color:#a31515">Revisar el pago</p>
     <p><a href="{{ url_for('guardia', num_ref=num_ref) }}">Ver el carrito</a></p>
@@ -16,13 +16,32 @@
     <p><a href="{{ url_for('guardia', num_ref=num_ref) }}">Ver el carrito</a></p>
   {% elif imagen %}
     <p class="total">Total: ${{ "%.2f"|format(carrito.total) }}</p>
-    <p>Escanea este QR con la app de tu banco (CoDi).</p>
+    <p>Abre la app de tu banco, elige CoDi o "Pagar con QR" y escanea este código.</p>
     <img src="data:image/png;base64,{{ imagen }}" alt="QR de cobro" style="width:100%">
   {% else %}
     <p class="total">Sin QR vigente</p>
-    <p>En el celular del cliente toca "Pagar con QR". Si ya había vencido, toca "Generar nuevo QR".</p>
+    <p>En tu celular toca "Pagar con QR en monitor de autocobro". Si tu QR ya venció, toca "Generar nuevo QR".</p>
   {% endif %}
 
-  <!-- Se recarga sola para ver cambios -->
-  <script>setTimeout(() => location.reload(), 3000);</script>
+  <p id="reconectando" style="display:none;color:#a31515;font-weight:700">Reconectando…</p>
+
+  <!-- Se actualiza sola. Si una consulta falla (por ejemplo durante un deploy),
+       la pantalla se queda como estaba y vuelve a intentar, en vez de quedar en blanco. -->
+  <script>
+    async function refrescar() {
+      try {
+        const r = await fetch(location.href, { cache: "no-store" });
+        if (!r.ok) throw new Error(r.status);
+        const html = await r.text();
+        const nuevo = new DOMParser().parseFromString(html, "text/html").querySelector("main");
+        if (!nuevo) throw new Error("sin contenido");
+        document.querySelector("main").innerHTML = nuevo.innerHTML;
+      } catch (e) {
+        const aviso = document.getElementById("reconectando");
+        if (aviso) aviso.style.display = "block";
+      }
+      setTimeout(refrescar, 3000);
+    }
+    setTimeout(refrescar, 3000);
+  </script>
 {% endblock %}

@@ -208,11 +208,12 @@ def ver_carrito(num_ref):
         "carrito.html", num_ref=num_ref, carrito=carritos[num_ref], practica=MODO_PRACTICA,
         vencido=qr_vencido(carritos[num_ref]),
         catalogo=catalogo_demo() if MODO_PRACTICA else [],
+        monto_maximo=MONTO_MAXIMO,
     )
 
 
 METODOS = {
-    "qr": "CoDi (QR en caja)",
+    "qr": "CoDi (QR de autocobro)",
     "enlace": "CoDi (enlace de pago)",
     "practica": "Pago de práctica (sin dinero)",
     "verificado": "Verificado por la tienda",
@@ -501,7 +502,7 @@ PAGINA_BLOQUEADA = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Acceso restringido</title></head>
 <body style="font-family:Arial,sans-serif;text-align:center;padding:40px">
-<h1>Acceso solo para el guardia</h1>
+<h1>Acceso solo para el personal de la tienda</h1>
 </body></html>"""
 
 

@@ -4,6 +4,13 @@
   <h1>Carrito {{ num_ref }}</h1>
 
   {% if carrito.estado == "abierto" %}
+    {% if catalogo %}
+      <div class="demo">
+        <p><strong>Tienda de prueba:</strong> el escáner solo reconoce los {{ catalogo|length }} productos de ejemplo, no los que tengas en casa.</p>
+        <p>Abre los códigos en otra pantalla (compu o tablet) y escanéalos desde este celular.</p>
+        <a class="boton" href="{{ url_for('catalogo') }}" target="_blank" rel="noopener">Abrir códigos de prueba</a>
+      </div>
+    {% endif %}
     <div id="lector"></div>
     <button class="grande" id="camara">Escanear producto</button>
     <p id="aviso"></p>
@@ -13,7 +20,7 @@
     </form>
     {% if catalogo %}
       <details style="margin-top:16px;background:white;border-radius:14px;padding:12px 16px">
-        <summary style="font-weight:700;cursor:pointer">¿No tienes productos? Pruébalo con los de ejemplo</summary>
+        <summary style="font-weight:700;cursor:pointer">¿Sin otra pantalla? Agrega los de ejemplo con un toque</summary>
         <ul>
           {% for p in catalogo %}
             <li>
@@ -22,7 +29,6 @@
             </li>
           {% endfor %}
         </ul>
-        <p><a href="{{ url_for('catalogo') }}" target="_blank" rel="noopener">Ver sus códigos de barras para escanearlos con la cámara</a></p>
       </details>
     {% endif %}
   {% elif carrito.estado == "esperando_pago" and carrito.metodo == "qr" %}
@@ -33,8 +39,10 @@
       <button class="grande" id="qr-nuevo">Generar nuevo QR</button>
       <p id="aviso"></p>
     {% else %}
-      <p class="total">Paga en la pantalla de cobro</p>
-      <p>Di tu número de carrito: <strong>{{ num_ref }}</strong>. El QR vence en 10 minutos.</p>
+      <p class="total">Paga en el monitor de autocobro</p>
+      <p>Escribe este número en el monitor:</p>
+      <p class="numero">{{ num_ref }}</p>
+      <p>Aparecerá tu QR. Escanéalo con la app de tu banco (CoDi). Vence en 10 minutos.</p>
       <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
     {% endif %}
     <p><a href="{{ url_for('pago_cancelado', num_ref=num_ref) }}">Todavía no pago: cambiar productos</a></p>
@@ -74,7 +82,8 @@
 
   {% if carrito.estado == "abierto" %}
     <button class="grande" id="pagar" disabled>Pagar en este celular</button>
-    <button class="grande" id="pagar-qr" disabled>Pagar con QR en caja</button>
+    <button class="grande" id="pagar-qr" disabled>Pagar con QR en monitor de autocobro</button>
+    <p class="dinero-real">Estos dos botones cobran <strong>dinero real</strong> con CoDi{% if monto_maximo %} (máximo ${{ "%.2f"|format(monto_maximo) }} en la prueba){% endif %}.</p>
     {% if practica %}
       <button class="grande" id="pagar-practica" disabled>Pago de práctica (sin dinero)</button>
     {% endif %}
@@ -88,6 +97,7 @@
     const aviso = document.getElementById("aviso");
 
     const FALLO = "Producto no escaneado. Vuelve a intentar o escribe el número.";
+    const DEMO = {{ (catalogo|length > 0)|tojson }};
     const ESPERA_MS = 12000;  // cuánto se espera a que la cámara lea
 
     // Aviso grande: verde si salió bien, rojo si algo falló
@@ -140,7 +150,9 @@
         const datos = await r.json();
         if (!r.ok) {
           if (ruta === "/agregar" && r.status === 404) {
-            avisar(`${datos.error}: ${codigo}. Vuelve a intentar o escribe el número.`, "mal");
+            avisar(DEMO
+              ? `Este producto no es de la tienda de prueba (${codigo}). Usa los códigos de prueba.`
+              : `${datos.error}: ${codigo}. Vuelve a intentar o escribe el número.`, "mal");
           } else {
             avisar(datos.error, "mal");
           }

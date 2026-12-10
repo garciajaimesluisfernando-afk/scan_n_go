@@ -238,13 +238,18 @@
           lector = new Html5Qrcode("lector", {
             formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E]
           });
-          avisar("Apunta al código de barras");
+          avisar("Centra un solo código dentro del recuadro");
           let leido = false;
+          // Medio segundo para apuntar antes de aceptar lecturas
+          const listoDesde = Date.now() + 500;
+          // Solo se acepta un código si se lee 2 veces seguidas
+          let anterior = null;
           await lector.start(
             { facingMode: "environment" },
-            { fps: 10, qrbox: (ancho, alto) => ({ width: Math.floor(ancho * 0.9), height: Math.floor(alto * 0.5) }) },
+            { fps: 10, qrbox: (ancho, alto) => ({ width: Math.floor(ancho * 0.7), height: Math.floor(alto * 0.22) }) },
             async (codigo) => {
-              if (leido) return;
+              if (leido || Date.now() < listoDesde) return;
+              if (codigo !== anterior) { anterior = codigo; return; }
               leido = true;
               await detener();
               await enviar("/agregar", codigo);

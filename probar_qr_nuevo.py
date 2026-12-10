@@ -24,6 +24,8 @@ def pey_caido(num_ref, monto, duracion):
 
 
 servidor.crear_qr = qr_falso
+# Antes de crear otro QR se consulta a pey: aquí el viejo nunca se pagó
+servidor.consultar_pagos_qr = lambda qr_id: []
 CHICLES = "7622210571328"
 fallas = []
 

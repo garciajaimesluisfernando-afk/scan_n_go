@@ -17,7 +17,7 @@ from score import decidir_revision, registrar_resultado
 from folios import siguiente_num_ref
 import almacen
 from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO
-from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace, crear_qr
+from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace, crear_qr, consultar_pagos_qr
 
 load_dotenv()
 app = Flask(__name__)
@@ -37,6 +37,7 @@ MONTO_MAXIMO = float(os.getenv("MONTO_MAXIMO", "1.00"))
 MODO_PRACTICA = os.getenv("MODO_PRACTICA") == "1"
 ESPERA_MAXIMA = 15 * 60  # segundos en "processing" antes de mandar a revisión
 CADA_CUANTO = 5  # segundos mínimos entre consultas a pey desde la pantalla
+CADA_CUANTO_QR = 10  # con QR, el webhook suele llegar; la consulta es solo respaldo
 EN_ESPERA = ("esperando_pago", "confirmando_pago")
 QR_DURACION = 600  # segundos que vive el QR de cobro
 candado = threading.Lock()  # el aviso y la pantalla pueden llegar a la vez
@@ -160,6 +161,49 @@ def revisar_enlace(num_ref):
         # Cualquier otro status nunca se trata como pagado
 
 
+def ids_qr(carrito):
+    """Todos los QR que ha tenido el carrito (si se generó uno nuevo, el viejo también cuenta)."""
+    ids = list(carrito.get("qr_ids", []))
+    qr = carrito.get("qr")
+    if qr and qr.get("id") and qr["id"] not in ids:
+        ids.append(qr["id"])
+    return ids
+
+
+def revisar_qr(num_ref):
+    """Respaldo del webhook: le pregunta a pey si alguno de los QR del carrito ya se pagó.
+
+    Solo actúa si el carrito sigue esperando el pago. Si el webhook ya lo
+    resolvió (pagado, en revisión, anulado), la consulta no cambia nada.
+    """
+    carrito = carritos[num_ref]
+    with candado:
+        carrito["ultima_consulta"] = time.time()
+    for qr_id in ids_qr(carrito):
+        for pago in consultar_pagos_qr(qr_id):  # puede lanzar ErrorPey
+            if str(pago.get("status", "")).upper() != "PAID":
+                continue
+            print(f"consulta QR del carrito {num_ref}: pagado {pago.get('amount')}, qr {qr_id}")
+            with candado:
+                if carrito["estado"] != "esperando_pago" or carrito.get("verificado_por_guardia"):
+                    return
+                if pago.get("id"):
+                    procesados[pago["id"]] = True
+                carrito["pagado_por_consulta"] = True
+                resultado = aplicar_pago_qr(carrito, pago.get("amount"))
+            print(f"  resultado: {resultado}")
+            return
+
+
+def intentar_revisar_qr(num_ref):
+    try:
+        revisar_qr(num_ref)
+        return True
+    except ErrorPey as e:
+        print("No se pudo consultar el QR:", e)
+        return False
+
+
 def intentar_revisar(num_ref):
     """Como revisar_enlace, pero si pey falla solo lo anota. True si respondió."""
     try:
@@ -252,8 +296,12 @@ def carrito_datos(num_ref):
     # Respaldo por si el aviso se atrasa o no llega
     carrito = carritos[num_ref]
     hace = time.time() - carrito.get("ultima_consulta", 0)
-    if carrito["estado"] in EN_ESPERA and hace >= CADA_CUANTO:
-        intentar_revisar(num_ref)
+    if carrito["estado"] in EN_ESPERA:
+        if carrito.get("metodo") == "qr":
+            if hace >= CADA_CUANTO_QR:
+                intentar_revisar_qr(num_ref)
+        elif hace >= CADA_CUANTO:
+            intentar_revisar(num_ref)
     return datos_publicos(num_ref)
 
 
@@ -336,6 +384,7 @@ def carrito_pagar_qr(num_ref):
             return {"error": "No se pudo crear el QR. Intenta otra vez."}, 502
         print(f"QR del carrito {num_ref}: id {qr_id}")
         with candado:
+            carrito.setdefault("qr_ids", []).append(qr_id)
             carrito["qr"] = {
                 "id": qr_id,
                 "texto": texto,
@@ -351,6 +400,13 @@ def carrito_qr_nuevo(num_ref):
     if not es_mio(num_ref):
         return {"error": "Carrito no encontrado"}, 404
     carrito = carritos[num_ref]
+    if not qr_vencido(carrito):
+        return {"error": "Todavía no se puede generar otro QR"}, 409
+    # Antes de cobrar otra vez, se revisa si el QR viejo ya se pagó
+    if not intentar_revisar_qr(num_ref):
+        return {"error": "No pudimos revisar si ya pagaste. Intenta otra vez en unos segundos."}, 503
+    if carrito["estado"] != "esperando_pago":
+        return {**datos_publicos(num_ref), "ya_pagado": True}
     with candado:
         if not qr_vencido(carrito):
             return {"error": "Todavía no se puede generar otro QR"}, 409
@@ -366,6 +422,7 @@ def carrito_qr_nuevo(num_ref):
         return {"error": "No se pudo crear el QR. Intenta otra vez."}, 502
     print(f"QR nuevo del carrito {num_ref}: id {qr_id}")
     with candado:
+        carrito.setdefault("qr_ids", []).append(qr_id)
         carrito["qr"] = {
             "id": qr_id,
             "texto": texto,
@@ -444,22 +501,31 @@ def aviso_qr(datos):
             carrito["pago_tras_anular"] = True
             return "carrito anulado", 200
 
+        # La consulta a pey ya confirmó este pago antes de que llegara el aviso
+        if (carrito["estado"] == "pagado" and carrito.get("pagado_por_consulta")
+                and not carrito.get("aviso_tras_consulta")):
+            carrito["aviso_tras_consulta"] = True
+            return "ya confirmado por consulta", 200
+
         # Un pago nuevo para un carrito que ya no espera pago se revisa
         if carrito["estado"] != "esperando_pago":
             carrito["estado"] = "en_revision"
             return "pago repetido", 200
 
-        if round(datos["amount"], 2) != round(carrito["total"], 2):
-            carrito["estado"] = "en_revision"
-            return "monto distinto", 200
+        return aplicar_pago_qr(carrito, datos["amount"]), 200
 
-        # Mismos productos que cuando se tocó Pagar (pan y agua cuestan igual)
-        if carrito["productos"] != carrito.get("cobrado"):
-            carrito["estado"] = "en_revision"
-            return "productos distintos", 200
 
-        marcar_pagado(carrito, "qr")
-    return "ok", 200
+def aplicar_pago_qr(carrito, monto):
+    """Regla única para un pago de QR (llamar dentro del candado, con el carrito esperando pago)."""
+    if monto is None or round(monto, 2) != round(carrito["total"], 2):
+        carrito["estado"] = "en_revision"
+        return "monto distinto"
+    # Mismos productos que cuando se tocó Pagar (pan y agua cuestan igual)
+    if carrito["productos"] != carrito.get("cobrado"):
+        carrito["estado"] = "en_revision"
+        return "productos distintos"
+    marcar_pagado(carrito, "qr")
+    return "ok"
 
 
 @app.route("/webhook", methods=["POST"])

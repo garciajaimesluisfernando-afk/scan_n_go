@@ -16,7 +16,8 @@ from markupsafe import escape
 from score import decidir_revision, registrar_resultado
 from folios import siguiente_num_ref
 import almacen
-from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO
+import tienda
+from tienda import cambiar_cantidad, lineas, normalizar, CATALOGO, actualizar_abierto
 from pey import ErrorPey, crear_enlace, actualizar_enlace, consultar_enlace, crear_qr, consultar_pagos_qr
 
 load_dotenv()
@@ -596,6 +597,68 @@ def acceso_guardia():
 @solo_guardia
 def guardia_inicio():
     return render_template("guardia_inicio.html")
+
+
+# ---------- Catálogo de la tienda (carga por CSV) ----------
+
+PLANTILLA_CSV = "codigo,nombre,precio\n7501234567890,Galletas de avena,18.50\n7509876543210,Refresco 600 ml,17.00\n"
+
+
+@app.route("/guardia/catalogo")
+@solo_guardia
+def catalogo_tienda():
+    return render_template(
+        "guardia_catalogo.html",
+        total=len(CATALOGO),
+        ejemplo=tienda.usa_ejemplo,
+        monto_maximo=MONTO_MAXIMO,
+        sobre_maximo=sum(1 for d in CATALOGO.values() if d["precio"] > MONTO_MAXIMO),
+        errores=session.pop("errores_catalogo", None),
+        aviso=session.pop("aviso_catalogo", None),
+    )
+
+
+@app.route("/guardia/catalogo/plantilla.csv")
+@solo_guardia
+def catalogo_plantilla():
+    return PLANTILLA_CSV, 200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": "attachment; filename=catalogo_plantilla.csv",
+    }
+
+
+@app.route("/guardia/catalogo/subir", methods=["POST"])
+@solo_guardia
+def catalogo_subir():
+    archivo = request.files.get("archivo")
+    if archivo is None or not archivo.filename:
+        session["errores_catalogo"] = ["Elige un archivo CSV."]
+        return redirect(url_for("catalogo_tienda"))
+    # Se lee un byte de más para detectar archivos demasiado grandes sin cargarlos completos
+    contenido = archivo.stream.read(tienda.MAX_BYTES + 1)
+    productos, errores = tienda.leer_csv(contenido)
+    if errores:
+        session["errores_catalogo"] = errores  # es todo o nada: no se guarda nada
+        return redirect(url_for("catalogo_tienda"))
+    tienda.guardar_catalogo(productos)
+    with candado:
+        for carrito in carritos.values():
+            if carrito["estado"] == "abierto":
+                actualizar_abierto(carrito)
+    session["aviso_catalogo"] = f"Catálogo guardado: {len(productos)} productos."
+    return redirect(url_for("catalogo_tienda"))
+
+
+@app.route("/guardia/catalogo/restaurar", methods=["POST"])
+@solo_guardia
+def catalogo_restaurar():
+    tienda.restaurar_ejemplo()
+    with candado:
+        for carrito in carritos.values():
+            if carrito["estado"] == "abierto":
+                actualizar_abierto(carrito)
+    session["aviso_catalogo"] = "Se restauraron los productos de ejemplo."
+    return redirect(url_for("catalogo_tienda"))
 
 
 @app.route("/cobro")

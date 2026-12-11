@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <a class="inicio" href="{{ url_for('guardia_inicio') }}">&larr; Personal de tienda</a>
+  <h1>Catálogo de la tienda</h1>
+
+  {% if aviso %}<p><strong>{{ aviso }}</strong></p>{% endif %}
+  {% if errores %}
+    <div style="background:#fde8e8;border:2px solid #d83a3a;border-radius:14px;padding:12px 16px">
+      <p><strong>No se guardó nada.</strong> Corrige esto y vuelve a subir el archivo:</p>
+      <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <p>Hay <strong>{{ total }}</strong> productos.
+    {% if ejemplo %}Son los productos de ejemplo de la demo.{% else %}Es el catálogo que subiste.{% endif %}</p>
+  {% if sobre_maximo %}
+    <p><strong>Ojo:</strong> {{ sobre_maximo }} productos cuestan más que el máximo de pruebas (${{ "%.2f"|format(monto_maximo) }}); un carrito con ellos no se podrá pagar mientras el servidor esté en pruebas.</p>
+  {% endif %}
+
+  <h2>Subir catálogo</h2>
+  <p>Un archivo CSV con tres columnas: <code>codigo</code>, <code>nombre</code>, <code>precio</code>. En Excel: Guardar como &rarr; CSV. Reemplaza el catálogo completo, y si algo viene mal no se guarda nada.</p>
+  <p><a href="{{ url_for('catalogo_plantilla') }}">Descargar plantilla de ejemplo</a></p>
+  <form action="{{ url_for('catalogo_subir') }}" method="post" enctype="multipart/form-data">
+    <input type="file" name="archivo" accept=".csv,text/csv" required>
+    <button class="grande" type="submit">Subir y reemplazar catálogo</button>
+  </form>
+  <p>Los carritos que estén abiertos se ajustan al catálogo nuevo; los pagados conservan lo que compraron.</p>
+
+  {% if not ejemplo %}
+    <h2>Volver a los ejemplos</h2>
+    <form action="{{ url_for('catalogo_restaurar') }}" method="post">
+      <button class="grande" type="submit">Restaurar productos de ejemplo</button>
+    </form>
+  {% endif %}
+{% endblock %}

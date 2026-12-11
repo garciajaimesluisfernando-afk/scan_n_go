@@ -1,24 +1,24 @@
 {% extends "base.html" %}
 {% block contenido %}
   <h1>Personal de tienda</h1>
-  <p>Esta página tiene dos usos. Nadie del personal cobra a mano: el cliente siempre paga con su celular.</p>
+  <p>Desde aquí haces tres cosas. El cliente siempre paga con su celular.</p>
 
-  <h2>1. Puerta: revisar la salida</h2>
-  <p>Escanea el QR de salida que muestra el cliente en su celular.</p>
+  <h2>1. Puerta: revisar la salida del cliente</h2>
+  <p>Escanea el QR de salida que muestra el cliente en su celular. Verde: ya pagó y puede irse. Azul: pagó, pero hay que comparar su carrito con lo que lleva. Amarillo: todavía no se confirma el pago. Rojo: problema con el pago, compra anulada o QR ya usado (cada QR de salida sirve una sola vez).</p>
   <div id="lector"></div>
   <button class="grande" id="camara">Escanear QR de salida</button>
   <p id="aviso"></p>
 
-  <h2>2. Monitor de autocobro</h2>
-  <p>Deja esta pantalla frente al cliente. Escribe el número de carrito que aparece en su celular y se mostrará su QR CoDi para que lo pague con la app de su banco.</p>
-  <p>También sirve para resolver un pago en revisión.</p>
+  <h2>2. Monitor de cobros: QR de pago y pagos en revisión</h2>
+  <p>Para que el cliente pague: escribe el número de carrito que aparece en su celular y se mostrará su QR CoDi para que lo pague con la app de su banco.</p>
+  <p>Si el pago quedó en revisión, el monitor lo avisa y trae un enlace "Ver el carrito", donde eliges "Pago verificado" o "Anular compra".</p>
   <form action="/cobro" method="get">
     <input name="num" inputmode="numeric" placeholder="Número de carrito" required>
     <button class="grande" type="submit">Mostrar QR de pago</button>
   </form>
 
   <h2>3. Catálogo de la tienda</h2>
-  <p>Sube los productos de tu tienda (código de barras, nombre y precio) en un archivo CSV.</p>
+  <p>Aquí cambias los productos que se pueden escanear: sube un archivo CSV con código de barras, nombre y precio.</p>
   <p><a href="{{ url_for('catalogo_tienda') }}">Administrar catálogo</a></p>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>

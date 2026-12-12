@@ -4,6 +4,12 @@ Proyecto para el **Hackatón México 2026** (pagos digitales con CoDi y la API d
 
 El cliente escanea los productos con su celular mientras compra, paga con CoDi desde ese mismo celular y recibe un **QR de salida**. En la puerta, un guardia lo escanea y ve un **semáforo**: verde (pase libre) o "revisar" (comparar el carrito contra lo que lleva). Sin filas en caja y sin hardware caro: solo un celular y una página web.
 
+Demo: https://luz-verde.onrender.com (en modo práctica se puede probar sin dinero).
+
+## El problema
+
+En México, 85.2% paga principalmente en efectivo las compras de hasta $500, y solo cerca de 5 de cada 100 personas han usado CoDi (ENIF 2024). Cifras y fuentes: [entrega/PROBLEMA.md](entrega/PROBLEMA.md).
+
 ## Qué hace
 
 - **Escaneo** de códigos de barras desde el navegador del celular (sin instalar nada).
@@ -11,11 +17,31 @@ El cliente escanea los productos con su celular mientras compra, paga con CoDi d
 - **Confirmación desde el servidor**: el QR de salida solo existe después de que pey confirma el pago (webhook firmado y consulta de respaldo a la API).
 - **Semáforo del guardia** con revisiones al azar según el historial de cada cliente. El cliente no ve su score.
 - **Ticket digital** de la compra (no es factura fiscal).
+- **Catálogo propio**: el personal lo sube con un CSV (`codigo`, `nombre`, `precio`). Modelo de piloto: una tienda, una instalación, sus credenciales de pey.
+
+## Cómo usa la API de pey
+
+| Llamada | Cuándo | Para qué |
+|---|---|---|
+| `POST /codi/qr` | "Pagar con QR en monitor de autocobro" | Crea el cobro; vence en 10 minutos |
+| `GET /transaction/codi/qr/{id}` | Mientras se espera y antes de crear otro QR | Saber si ya se pagó aunque el webhook no llegue |
+| `POST /payment-link/create` | "Pagar en este celular" | Crea el enlace de pago |
+| `POST /payment-link/update` | El carrito cambió y ya tenía enlace | Ajusta el monto del mismo enlace |
+| `GET /payment-link/{id}` | Al volver, al llegar el aviso y mientras se espera | Estado y monto del enlace |
+| Webhook `codi.qr.payment_received` | Pago de un QR | Confirma el cobro; firma Standard Webhooks |
+| Webhook `payment_link.status_updated` | Cambia un enlace | Dispara la consulta del enlace |
+
+## Casos difíciles
+
+Webhook perdido, avisos repetidos o falsos, montos distintos, pagos dobles, QR vencido y QR de salida reusado: [entrega/CASOS_DIFICILES.md](entrega/CASOS_DIFICILES.md).
+
+Lo que es propio y lo que es de terceros: [COMPONENTES.md](COMPONENTES.md).
 
 ## Límites conocidos
 
 - CoDi depende del banco: el número del cliente debe estar registrado en CoDi en la app de su banco.
 - El enlace de pago de pey solo ofrece CoDi y muestra un cargo extra de unos 2 pesos sobre el monto.
+- El historial del cliente vive en la cookie de su navegador: otro celular, borrar datos o 12 horas sin usarlo lo reinician.
 - La app no detecta en la puerta un producto que no se escaneó; disuade con revisiones al azar. Detectarlo requeriría hardware (etiquetas antirrobo o RFID).
 - Los carritos viven en memoria y se guardan en disco, por eso el servidor corre con un solo proceso.
 - Para el demo, los precios están en centavos y `MONTO_MAXIMO` rechaza cobros mayores a $1.00.
@@ -66,13 +92,15 @@ pey necesita una dirección pública para el webhook. En local se usa un túnel 
 
 ## Pruebas sin dinero
 
-Los scripts `probar_*.py` no necesitan Flask corriendo ni gastan dinero, por ejemplo:
+Estos scripts no necesitan Flask corriendo ni gastan dinero:
 
 ```bash
-python probar_practica.py
-python probar_flujo_enlace.py
-python probar_flujo_salida.py
+for p in catalogo catalogo_csv consulta_qr flujo_enlace flujo_qr flujo_salida persistencia practica revision ticket; do
+  python probar_$p.py
+done
 ```
+
+**`probar_enlace.py`, `probar_qr.py` y `probar_qr_nuevo.py` llaman a la API real de pey.** Sin `.env` hay que definir `SECRET_KEY`, `PEY_API_KEY`, `GUARDIA_TOKEN`, `PEY_WEBHOOK_SECRET` (`whsec_` + base64) y `MODO_PRACTICA=1`.
 
 ## Archivos principales
 
@@ -89,6 +117,6 @@ python probar_flujo_salida.py
 
 - Llaves y tokens solo en variables de entorno; `.env` fuera del repo.
 - Webhooks con firma Standard Webhooks verificada; los avisos con firma inválida se rechazan.
-- El pago se valida contra la API de pey (estado `paid` y monto igual al del carrito) antes de generar el QR de salida.
+- Antes de generar el QR de salida se exige un pago confirmado (webhook firmado o consulta a pey) con el mismo monto y los mismos productos.
 - La vista del guardia está protegida con `GUARDIA_TOKEN`.
 - Sin datos reales de clientes en el demo.

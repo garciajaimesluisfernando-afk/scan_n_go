@@ -1,6 +1,6 @@
 PLAN: Scan & Go con semáforo de salida
 
-Borrador v4 (actualizado el 30 nov 2026). Hackatón México 2026: pago digital con CoDi y la API de pey.
+Versión 5 (actualizado el 12 dic 2026). Las secciones 1 a 9 guardan las decisiones en el orden en que se tomaron; el estado actual está al final, en "Avance al 12 dic". Hackatón México 2026: pago digital con CoDi y la API de pey.
 
 1. Problema
 
@@ -223,3 +223,14 @@ Confirmado en las reglas oficiales: entrega y postulación cierran el 15 dic 202
 Avance al 9 dic
 
 Hecho: catálogo con 11 productos (cómic 7509997025643 confirmado, creatina, Glade, chicles, paracetamol, Brubiol, vela, Labello, cebolla en polvo, servilletas y agua tónica), con dígitos verificadores revisados. Fecha de entrega corregida a 15 dic 23:59.
+
+Avance al 12 dic (estado actual)
+
+Hecho: demo en Render (MODO_PRACTICA=1, MONTO_MAXIMO 1.00), pagos reales con QR y enlace, consulta automática a pey, QR de salida de un solo uso, resolución de carritos en revisión, catálogo por CSV, textos para personal de tienda y QR vencido, hora de "YA USADO" en horario de CDMX, documentos de entrega.
+
+Decidido: una tienda = una instalación con sus credenciales de pey.
+
+Falta: prueba del guardia con otro celular, prueba con personas y video (13 dic), resultados en la descripción y postulación (14 dic), entrega (límite 15 dic 23:59 CDMX), borrar servicio y disco de Render (20 dic).
+
+Limitantes declaradas: historial por navegador (caduca tras 12 horas sin uso), no detecta productos sin escanear, sin factura CFDI.
+

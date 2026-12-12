@@ -34,21 +34,21 @@
   {% elif carrito.estado == "esperando_pago" and carrito.metodo == "qr" %}
     {% if vencido %}
       <p class="total">Tu QR venció</p>
-      <p>Si todavía no pagas, genera uno nuevo. Tus productos siguen guardados.</p>
-      <p>Si ya pagaste, <strong>no pagues otra vez</strong>. Al tocar el botón, primero revisamos con tu banco si tu pago anterior llegó.</p>
-      <button class="grande" id="qr-nuevo">Generar nuevo QR</button>
+      <p><strong>¿Ya pagaste?</strong> No pagues otra vez: espera unos segundos, esta pantalla cambia sola. Si pasa más de un minuto, actualiza la página.</p>
+      <p><strong>¿No has pagado?</strong> Genera un QR nuevo. Tus productos siguen guardados.</p>
+      <button class="grande" id="qr-nuevo">No he pagado: generar nuevo QR</button>
       <p id="aviso"></p>
     {% else %}
       <p class="total">Paga en el monitor de autocobro</p>
       <p>Escribe este número en el monitor:</p>
       <p class="numero">{{ num_ref }}</p>
       <p>Aparecerá tu QR. Escanéalo con la app de tu banco (CoDi). Vence en 10 minutos.</p>
-      <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
+      <p>Si ya pagaste, espera unos segundos; si pasa más de un minuto, actualiza la página.</p>
     {% endif %}
     <p><a href="{{ url_for('pago_cancelado', num_ref=num_ref) }}">Todavía no pago: cambiar productos</a></p>
   {% elif carrito.estado == "esperando_pago" %}
     <p class="total">Completa tu pago</p>
-    <p>Si ya pagaste, espera: esta pantalla cambia sola cuando se confirme.</p>
+    <p>Si ya pagaste, espera unos segundos; si pasa más de un minuto, actualiza la página.</p>
     <p><strong>Si no te llega la notificación, abre la app de tu banco.</strong> Puede tardar unos minutos.</p>
     {% if carrito.enlace_url %}
       <p><a href="{{ carrito.enlace_url }}">Abrir la página de pago</a></p>

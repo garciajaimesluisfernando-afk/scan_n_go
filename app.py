@@ -960,7 +960,7 @@ def salida(token):
         # Primer escaneo (o carrito en revisión, que no gasta el QR): al semáforo
         return redirect(url_for("guardia", num_ref=num_ref))
 
-    hora = time.strftime("%H:%M:%S", time.localtime(usado))
+    hora = datetime.fromtimestamp(usado, CDMX).strftime("%H:%M:%S")
     html = PAGINA_GUARDIA.format(
         color="#d83a3a",
         titulo="YA USADO",

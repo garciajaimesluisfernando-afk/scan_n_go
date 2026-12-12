@@ -35,6 +35,8 @@ El QR de salida solo existe cuando pey confirma el pago. El navegador del client
 - No detecta un producto sin escanear; disuade con revisiones.
 - La demo admite cobros de máximo $1.00.
 
+**Componentes previos y de terceros.** No reutiliza código ni diseños previos: se construyó durante el hackatón. Terceros: API de pey, Flask, gunicorn, requests, standardwebhooks, python-dotenv, qrcode, Pillow, html5-qrcode, JsBarcode, Google Fonts y Render. Se programó con ayuda de Claude.
+
 **Siguientes pasos**
 
 1. Piloto en una tienda pequeña.

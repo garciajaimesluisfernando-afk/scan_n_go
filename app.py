@@ -243,6 +243,11 @@ def catalogo_demo():
     ]
 
 
+@app.route("/privacidad")
+def privacidad():
+    return render_template("privacidad.html")
+
+
 @app.route("/catalogo")
 def catalogo():
     """Códigos de barras para probar el escáner sin productos físicos. Solo en la demo."""

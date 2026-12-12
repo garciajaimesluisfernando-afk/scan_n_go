@@ -232,5 +232,7 @@ Decidido: una tienda = una instalación con sus credenciales de pey.
 
 Falta: prueba del guardia con otro celular, prueba con personas y video (13 dic), resultados en la descripción y postulación (14 dic), entrega (límite 15 dic 23:59 CDMX), borrar servicio y disco de Render (20 dic).
 
+Reglas (hackatonmexico.com/reglas): venta de medicamentos prohibida sin permiso, así que Paracetamol y Brubiol salieron del catálogo de la demo; se agregó aviso de privacidad.
+
 Limitantes declaradas: historial por navegador (caduca tras 30 días sin uso; el permiso del personal, tras 12 horas), no detecta productos sin escanear, sin factura CFDI.
 

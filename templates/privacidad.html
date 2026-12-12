@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block contenido %}
+  <a class="inicio" href="{{ url_for('inicio') }}">&larr; Inicio</a>
+  <h1>Aviso de privacidad</h1>
+  <p>Luz Verde es una demostración del equipo del mismo nombre para el Hackatón México 2026. Responsable: Luis Fernando Garcia Jaimes.</p>
+  <h2>Qué guardamos</h2>
+  <p>Un identificador al azar de tu navegador (cookie), tus carritos y compras, y el resultado de las revisiones en la salida. No pedimos tu nombre, correo ni teléfono.</p>
+  <h2>Para qué</h2>
+  <p>Para armar tu carrito, confirmar tu pago, mostrar tu ticket y decidir con qué frecuencia se revisan tus compras.</p>
+  <h2>Pagos y cámara</h2>
+  <p>El pago lo procesan pey y tu banco con CoDi. No guardamos los datos bancarios que llegan con el aviso de pago. La cámara lee los códigos en tu propio equipo: no se envían ni se guardan imágenes.</p>
+  <h2>Terceros</h2>
+  <p>El servidor está en Render. La página carga tipografías y librerías de Google Fonts, unpkg y cdnjs. No vendemos tus datos ni hacemos publicidad.</p>
+  <h2>Tus derechos</h2>
+  <p>Puedes borrar las cookies de tu navegador, o pedir acceso, corrección o borrado de tus datos al equipo Luz Verde a través del portal del hackatón.</p>
+{% endblock %}

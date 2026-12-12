@@ -32,7 +32,7 @@ def digito_valido(codigo):
 
 celular = servidor.app.test_client()
 html = celular.get("/catalogo").get_data(as_text=True)
-revisar("el catálogo tiene productos", len(CATALOGO) >= 10, True)
+revisar("el catálogo tiene productos", len(CATALOGO) >= 9, True)
 revisar("todos los códigos son válidos", all(digito_valido(c.zfill(13)) for c in CATALOGO), True)
 revisar(
     "la página muestra cada código de barras",

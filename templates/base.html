@@ -78,6 +78,9 @@
   </header>
   <main>
     {% block contenido %}{% endblock %}
+    {% if request.path == '/' or request.path.startswith('/carrito/') %}
+      <p class="dinero-real" style="margin-top:32px"><a href="{{ url_for('privacidad') }}">Aviso de privacidad</a></p>
+    {% endif %}
   </main>
 </body>
 </html>

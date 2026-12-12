@@ -47,6 +47,7 @@ def navegador(cookies_de=None, guardia=False):
             s["mis_carritos"] = cookies_de
         if guardia:
             s["es_guardia"] = True
+            s["guardia_hasta"] = 9e9
     return nuevo
 
 

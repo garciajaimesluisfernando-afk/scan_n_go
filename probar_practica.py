@@ -46,6 +46,7 @@ revisar("no se paga dos veces", ana.post(f"/carrito/{a1}/pago-practica").status_
 guardia = servidor.app.test_client()
 with guardia.session_transaction() as s:
     s["es_guardia"] = True
+    s["guardia_hasta"] = 9e9
 revisar("el guardia ve que es práctica",
         "sin dinero" in guardia.get(f"/guardia/{a1}").get_data(as_text=True), True)
 

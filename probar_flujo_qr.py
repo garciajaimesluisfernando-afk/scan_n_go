@@ -27,6 +27,7 @@ cliente = servidor.app.test_client()
 caja = servidor.app.test_client()  # otro navegador: la pantalla de cobro
 with caja.session_transaction() as s:
     s["es_guardia"] = True
+    s["guardia_hasta"] = 9e9
 fallas = []
 CHICLES, GLADE = "7622210571328", "7503036165383"
 

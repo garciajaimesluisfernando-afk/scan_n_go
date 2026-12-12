@@ -31,7 +31,7 @@ El QR de salida solo existe cuando pey confirma el pago. El navegador del client
 
 **Límites honestos**
 
-- El historial del cliente vive en su navegador: cambiar de celular, borrar datos o pasar 12 horas sin usarlo lo reinicia.
+- El historial del cliente vive en su navegador: cambiar de celular, borrar datos o pasar 30 días sin usarlo lo reinicia.
 - No detecta un producto sin escanear; disuade con revisiones.
 - La demo admite cobros de máximo $1.00.
 

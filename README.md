@@ -41,7 +41,7 @@ Lo que es propio y lo que es de terceros: [COMPONENTES.md](COMPONENTES.md).
 
 - CoDi depende del banco: el número del cliente debe estar registrado en CoDi en la app de su banco.
 - El enlace de pago de pey solo ofrece CoDi y muestra un cargo extra de unos 2 pesos sobre el monto.
-- El historial del cliente vive en la cookie de su navegador: otro celular, borrar datos o 12 horas sin usarlo lo reinician.
+- El historial del cliente vive en la cookie de su navegador: otro celular, borrar datos o 30 días sin usarlo lo reinician.
 - La app no detecta en la puerta un producto que no se escaneó; disuade con revisiones al azar. Detectarlo requeriría hardware (etiquetas antirrobo o RFID).
 - Los carritos viven en memoria y se guardan en disco, por eso el servidor corre con un solo proceso.
 - Para el demo, los precios están en centavos y `MONTO_MAXIMO` rechaza cobros mayores a $1.00.
@@ -95,7 +95,7 @@ pey necesita una dirección pública para el webhook. En local se usa un túnel 
 Estos scripts no necesitan Flask corriendo ni gastan dinero:
 
 ```bash
-for p in catalogo catalogo_csv consulta_qr flujo_enlace flujo_qr flujo_salida persistencia practica revision ticket; do
+for p in catalogo catalogo_csv consulta_qr flujo_enlace flujo_qr flujo_salida persistencia practica revision sesion ticket; do
   python probar_$p.py
 done
 ```

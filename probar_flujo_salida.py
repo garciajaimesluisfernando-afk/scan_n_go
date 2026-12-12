@@ -37,6 +37,7 @@ def nuevo_guardia():
     navegador = servidor.app.test_client()
     with navegador.session_transaction() as s:
         s["es_guardia"] = True
+        s["guardia_hasta"] = 9e9
     return navegador
 
 

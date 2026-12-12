@@ -25,6 +25,7 @@ cliente = servidor.app.test_client()
 guardia = servidor.app.test_client()
 with guardia.session_transaction() as s:
     s["es_guardia"] = True
+    s["guardia_hasta"] = 9e9
 fallas = []
 CHICLES = "7622210571328"
 

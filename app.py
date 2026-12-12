@@ -25,7 +25,10 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY")
 if not app.secret_key:
     raise RuntimeError("Falta SECRET_KEY en el .env")
-app.permanent_session_lifetime = timedelta(hours=12)
+# La sesión del cliente (sus carritos e historial) dura 30 días sin usarse
+app.permanent_session_lifetime = timedelta(days=30)
+# El permiso del personal caduca antes: 12 horas sin usarse
+GUARDIA_DURACION = 12 * 3600
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 verificador = Webhook(os.getenv("PEY_WEBHOOK_SECRET"))
 # carritos: num_ref (texto) -> datos del carrito
@@ -42,6 +45,17 @@ CADA_CUANTO_QR = 10  # con QR, el webhook suele llegar; la consulta es solo resp
 EN_ESPERA = ("esperando_pago", "confirmando_pago")
 QR_DURACION = 600  # segundos que vive el QR de cobro
 candado = threading.Lock()  # el aviso y la pantalla pueden llegar a la vez
+
+
+@app.before_request
+def caducar_guardia():
+    if not session.get("es_guardia"):
+        return
+    if time.time() >= session.get("guardia_hasta", 0):
+        session.pop("es_guardia")
+        session.pop("guardia_hasta", None)
+    else:
+        session["guardia_hasta"] = time.time() + GUARDIA_DURACION
 
 
 @app.after_request
@@ -589,6 +603,7 @@ def acceso_guardia():
     # Sin token configurado, nadie entra (evita que un token vacío coincida)
     if esperado and hmac.compare_digest(token.encode(), esperado.encode()):
         session["es_guardia"] = True
+        session["guardia_hasta"] = time.time() + GUARDIA_DURACION
         session.permanent = True
         return redirect(url_for("guardia_inicio"))
     return "Token incorrecto", 401

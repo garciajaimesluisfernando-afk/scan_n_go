@@ -866,11 +866,18 @@ def guardia(num_ref):
         # Pagado y sin revisión: se queda en VERDE, sin botones
 
     # Si hay botones, el guardia necesita ver qué debe llevar el cliente
+    filas = "".join(
+        f"<p>{p['cantidad']} x {escape(p['nombre'])}</p>" for p in lineas(carrito)
+    )
     if "<form" in extra:
-        filas = "".join(
-            f"<p>{p['cantidad']} x {escape(p['nombre'])}</p>" for p in lineas(carrito)
-        )
         extra = filas + extra
+    elif filas:
+        # Sin revisión la lista va plegada: el guardia la abre si su criterio lo pide
+        extra += (
+            '<details style="margin-top:20px"><summary style="font-size:1.3rem;'
+            'text-decoration:underline;cursor:pointer">Ver productos</summary>'
+            f"{filas}</details>"
+        )
 
     if carrito.get("pagado_con") == "practica":
         # El guardia siempre sabe que aquí no hubo dinero

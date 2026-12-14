@@ -134,7 +134,7 @@ def revisar_enlace(num_ref):
     with candado:
         carrito["ultima_consulta"] = time.time()
     enlace = consultar_enlace(enlace_id)  # puede lanzar ErrorPey
-    status = enlace.get("status")
+    status = str(enlace.get("status", "")).lower()  # pey lo manda como "PAID"
     print(f"enlace del carrito {num_ref}: {status}, monto {enlace.get('amount')}")
     # Solo montos, nunca el metadata (trae datos bancarios)
     for pago in enlace.get("transactions") or []:

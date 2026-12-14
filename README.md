@@ -95,7 +95,7 @@ pey necesita una dirección pública para el webhook. En local se usa un túnel 
 Estos scripts no necesitan Flask corriendo ni gastan dinero:
 
 ```bash
-for p in catalogo catalogo_csv consulta_qr flujo_enlace flujo_qr flujo_salida persistencia practica revision sesion ticket; do
+for p in catalogo catalogo_csv consulta_qr flujo_enlace flujo_qr flujo_salida persistencia practica revision sesion ticket enlace_mayusculas; do
   python probar_$p.py
 done
 ```

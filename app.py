@@ -840,6 +840,13 @@ def guardia(num_ref):
         )
         return html, 404
 
+    # Si sigue esperando el pago, se le pregunta a pey: quizá el cliente ya cerró su página
+    if carrito["estado"] in EN_ESPERA:
+        if carrito.get("metodo") == "qr":
+            intentar_revisar_qr(num_ref)
+        else:
+            intentar_revisar(num_ref)
+
     estado = carrito.get("estado", "")
     datos = dict(SEMAFORO.get(estado, SEMAFORO["en_revision"]))  # copia, para no alterar el original
 

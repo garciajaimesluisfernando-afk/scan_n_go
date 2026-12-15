@@ -2,7 +2,7 @@
 
 **El problema.** En México, 85.2% de la gente paga principalmente en efectivo las compras de hasta $500. Solo 38% de las personas de 18 a 70 años conoce CoDi y, de ellas, 12.8% lo ha usado: cerca de 5 de cada 100 (ENIF 2024). Desde noviembre de 2026, la Ley de Economía Digital impulsa los pagos electrónicos. Falta una razón cotidiana para usar CoDi. Saltarse la fila puede serlo.
 
-**La solución.** El cliente escanea sus productos con su celular, paga con CoDi y recibe un QR de salida. En la puerta, el personal lo escanea y ve un semáforo. No se instala ninguna app y la tienda no necesita comprar hardware especial.
+**La solución.** El cliente escanea sus productos con su celular, paga con CoDi y recibe un QR de salida. En la puerta, el personal lo escanea y ve un semáforo. No se instala ninguna app ni se compra hardware especial.
 
 **Cómo usa CoDi y la API de pey**
 
@@ -37,7 +37,7 @@ El QR de salida solo existe cuando pey confirma el pago. El navegador del client
 - No detecta un producto sin escanear; disuade con revisiones.
 - La demo admite cobros de máximo $1.00.
 
-**Componentes previos y de terceros.** No reutiliza código ni diseños previos: se construyó durante el hackatón. Terceros: API de pey, Flask, gunicorn, requests, standardwebhooks, python-dotenv, qrcode, Pillow, html5-qrcode, JsBarcode, Google Fonts y Render. Se programó con ayuda de Claude.
+**Componentes previos y de terceros.** No reutiliza código ni diseños previos: se construyó durante el hackatón. Terceros: API de pey, Flask, gunicorn, requests, standardwebhooks, python-dotenv, qrcode, Pillow, html5-qrcode, JsBarcode, Google Fonts y Render. Programado con ayuda de Claude; clip inicial generado con Gemini.
 
 **Siguientes pasos**
 

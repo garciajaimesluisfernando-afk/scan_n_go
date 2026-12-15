@@ -14,6 +14,10 @@
 
 El proyecto se empezó de cero para este hackatón. El código se escribió con ayuda de Claude (Anthropic) como asistente de programación. La app no usa IA al funcionar.
 
+## Material del video
+
+El clip inicial del video (una fila en caja) fue generado con Gemini (Google) y se indica en pantalla como "Imagen generada con IA". Es solo ilustración, no una grabación real.
+
 ## Servicios externos
 
 | Servicio | Uso |

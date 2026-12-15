@@ -6,8 +6,7 @@
   {% if carrito.estado == "abierto" %}
     {% if catalogo %}
       <div class="demo">
-        <p><strong>Tienda de prueba:</strong> el escáner solo reconoce los {{ catalogo|length }} productos de ejemplo, no los que tengas en casa.</p>
-        <p>Abre los códigos en otra pantalla (compu o tablet) y escanéalos desde este celular.</p>
+        <p><strong>Tienda de prueba:</strong> solo reconoce estos {{ catalogo|length }} códigos, no productos de tu casa. Ábrelos en otra pantalla.</p>
         <a class="boton" href="{{ url_for('catalogo') }}" target="_blank" rel="noopener">Abrir códigos de prueba</a>
       </div>
     {% endif %}
@@ -20,7 +19,7 @@
     </form>
     {% if catalogo %}
       <details style="margin-top:16px;background:white;border-radius:14px;padding:12px 16px">
-        <summary style="font-weight:700;cursor:pointer">¿Sin otra pantalla? Agrega los de ejemplo con un toque</summary>
+        <summary style="font-weight:700;cursor:pointer">¿Sin otra pantalla? Agrégalos con un toque</summary>
         <ul>
           {% for p in catalogo %}
             <li>
@@ -81,15 +80,26 @@
   </div>
 
   {% if carrito.estado == "abierto" %}
-    <button class="grande" id="pagar" disabled>Pagar en este celular</button>
-    <button class="grande" id="pagar-qr" disabled>Pagar con QR en monitor de autocobro</button>
-    <p class="dinero-real">Estos dos botones cobran <strong>dinero real</strong> con CoDi{% if monto_maximo %} (máximo ${{ "%.2f"|format(monto_maximo) }} en la prueba){% endif %}.</p>
+    <h2>¿Cómo quieres pagar?</h2>
+    <p class="nota">Dinero real con CoDi{% if monto_maximo %} · máximo ${{ "%.2f"|format(monto_maximo) }}{% endif %}</p>
+    <button class="grande pago" id="pagar" disabled>Pagar en este celular<small>Te llega el cobro a tu banco</small></button>
+    <button class="grande pago" id="pagar-qr" disabled>Pagar con QR en monitor de autocobro<small>Escaneas el QR con la app de tu banco</small></button>
     {% if practica %}
-      <button class="grande" id="pagar-practica" disabled>Pago de práctica (sin dinero)</button>
+      <div class="practica">
+        <p><strong>¿Solo quieres probar?</strong></p>
+        <button class="grande pago" id="pagar-practica" disabled>Pago de práctica<small>No se cobra nada</small></button>
+      </div>
     {% endif %}
   {% endif %}
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    // Android y Chrome traen lector propio; el iPhone no, y usa el de static/
+    const NATIVO = "BarcodeDetector" in window;
+    if (!NATIVO && {{ (carrito.estado == "abierto")|tojson }}) {
+      document.write('<script src="/static/barcode-detector.js"><\/script><script src="/static/lector-iphone.js"><\/script>');
+    }
+  </script>
   <script>
     const base = "/carrito/{{ num_ref }}";
     const estado = {{ carrito.estado|tojson }};
@@ -98,7 +108,7 @@
 
     const FALLO = "Producto no escaneado. Vuelve a intentar o escribe el número.";
     const DEMO = {{ (catalogo|length > 0)|tojson }};
-    const ESPERA_MS = 12000;  // cuánto se espera a que la cámara lea
+    const ESPERA_MS = NATIVO ? 12000 : 20000;  // cuánto se espera a que la cámara lea
 
     // Aviso grande: verde si salió bien, rojo si algo falló
     function avisar(texto, tipo) {
@@ -126,7 +136,7 @@
         li.appendChild(texto);
         if (datos.estado === "abierto") {
           const quitar = document.createElement("button");
-          quitar.className = "chico";
+          quitar.className = "chico quitar";
           quitar.textContent = "Quitar 1";
           quitar.onclick = () => enviar("/quitar", p.codigo);
           li.appendChild(quitar);
@@ -247,10 +257,10 @@
         ocupado = true;
         try {
           const F = Html5QrcodeSupportedFormats;
-          lector = new Html5Qrcode("lector", {
+          lector = !NATIVO ? new LectorIphone("lector") : new Html5Qrcode("lector", {
             formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E]
           });
-          avisar("Centra un solo código dentro del recuadro");
+          avisar(NATIVO ? "Centra un solo código en el recuadro" : "Centra el código y aléjalo unos 20 cm");
           let leido = false;
           // Medio segundo para apuntar antes de aceptar lecturas
           const listoDesde = Date.now() + 500;

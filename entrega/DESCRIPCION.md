@@ -29,6 +29,8 @@ El QR de salida solo existe cuando pey confirma el pago. El navegador del client
 
 **Para la tienda.** El personal sube su catálogo con un CSV, muestra los cobros y resuelve pagos dudosos desde una página. Modelo de piloto: una tienda, una instalación, sus propias credenciales de pey.
 
+**Prueba con personas.** Cinco personas compraron sin instrucciones previas, en 1 a 2 minutos. Vimos exceso de texto, botones sin color y falla de cámara en iPhone; lo corregimos y el iPhone ya escanea.
+
 **Límites honestos**
 
 - El historial del cliente vive en su navegador: cambiar de celular, borrar datos o pasar 30 días sin usarlo lo reinicia.

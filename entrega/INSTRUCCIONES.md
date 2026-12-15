@@ -17,7 +17,7 @@ Es una tienda de prueba; no necesitas instalar nada. El cobro es **real con CoDi
    - Toca **Abrir códigos de prueba** en otra pantalla y escanéalos con **Escanear producto**.
    - Escribe el código de barras y toca **Agregar**.
 3. El escáner solo reconoce los productos de ejemplo.
-4. Paga: sigue la sección 3 (CoDi real) o toca **Pago de práctica (sin dinero)**. Al confirmarse aparece tu QR de salida.
+4. Paga: sigue la sección 2 (CoDi real) o toca **Pago de práctica (sin dinero)**. Al confirmarse aparece tu QR de salida.
 
 ## 2. Cobro real con CoDi (máximo $1.00)
 

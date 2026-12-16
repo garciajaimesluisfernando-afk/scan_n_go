@@ -1,6 +1,6 @@
 PLAN: Scan & Go con semáforo de salida
 
-Versión 5 (actualizado el 12 dic 2026). Las secciones 1 a 9 guardan las decisiones en el orden en que se tomaron; el estado actual está al final, en "Avance al 12 dic". Hackatón México 2026: pago digital con CoDi y la API de pey.
+Versión 6 (actualizado el 15 dic 2026). Las secciones 1 a 9 guardan las decisiones en el orden en que se tomaron; el estado actual está al final, en "Avance al 15 dic (entrega)". Hackatón México 2026: pago digital con CoDi y la API de pey.
 
 1. Problema
 
@@ -236,3 +236,10 @@ Reglas (hackatonmexico.com/reglas): venta de medicamentos prohibida sin permiso,
 
 Limitantes declaradas: historial por navegador (caduca tras 30 días sin uso; el permiso del personal, tras 12 horas), no detecta productos sin escanear, sin factura CFDI.
 
+Avance al 15 dic (entrega)
+
+Hecho: prueba con 5 personas (13 dic, simulando una tienda): compras de 1 a 2 minutos; se corrigieron exceso de texto, botones sin color, lector de cámara en iPhone y el pago con enlace que no entregaba el QR de salida (pey responde PAID y el código esperaba paid). Doble escaneo del QR de salida probado: el segundo sale "YA USADO". Video de 2:25 con cobro CoDi real, semáforo, carga de catálogo por CSV (incluido el rechazo de un CSV con error) y la prueba con personas: https://www.youtube.com/watch?v=wvOliUaemz4 (no listado). Authtoken de ngrok reseteado (ya no está pendiente). Descripción (498 palabras), instrucciones, casos difíciles, componentes y problema en entrega/. Auto-deploy de Render apagado; los cambios de código requieren deploy manual.
+
+Falta: enviar la entrega en el portal (límite 15 dic 23:59 CDMX), resultados el 19 dic, borrar servicio y disco de Render el 20 dic.
+
+Siguientes pasos (fuera del alcance del demo): dividir la cuenta entre varias personas, factura CFDI, panel del dueño, perfil del cliente más allá del navegador, integración con etiquetas antirrobo o RFID.

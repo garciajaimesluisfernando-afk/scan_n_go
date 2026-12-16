@@ -4,7 +4,9 @@ Proyecto para el **Hackatón México 2026** (pagos digitales con CoDi y la API d
 
 El cliente escanea los productos con su celular mientras compra, paga con CoDi desde ese mismo celular y recibe un **QR de salida**. En la puerta, un guardia lo escanea y ve un **semáforo**: verde (pase libre) o "revisar" (comparar el carrito contra lo que lleva). Sin filas en caja y sin hardware caro: solo un celular y una página web.
 
-Demo: https://luz-verde.onrender.com (en modo práctica se puede probar sin dinero).
+- **Demo:** https://luz-verde.onrender.com (en modo práctica se puede probar sin dinero).
+- **Video (2:25, con cobro CoDi real):** https://www.youtube.com/watch?v=wvOliUaemz4
+- **Instrucciones de prueba:** [entrega/INSTRUCCIONES.md](entrega/INSTRUCCIONES.md)
 
 ## El problema
 
@@ -36,6 +38,10 @@ En México, 85.2% paga principalmente en efectivo las compras de hasta $500, y s
 Webhook perdido, avisos repetidos o falsos, montos distintos, pagos dobles, QR vencido y QR de salida reusado: [entrega/CASOS_DIFICILES.md](entrega/CASOS_DIFICILES.md).
 
 Lo que es propio y lo que es de terceros: [COMPONENTES.md](COMPONENTES.md).
+
+## Prueba con personas
+
+Cinco personas compraron sin instrucciones, en 1 a 2 minutos cada una. Se encontró exceso de texto, botones sin color, falla de la cámara en iPhone y un pago con enlace que no entregó el QR de salida. Todo quedó corregido y verificado.
 
 ## Límites conocidos
 
